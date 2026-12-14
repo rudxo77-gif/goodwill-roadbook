@@ -313,7 +313,7 @@ h2.sec{font-size:22px;font-weight:700;margin:6px 0 12px;letter-spacing:-.015em}
 <div class="toast" id="toast"></div><div class="busy" id="busy"><div id="busyT">저장 중…</div></div>
 <script>
 window.__showErr=function(m){var d=document.getElementById('bootErr');if(!d){d=document.createElement('pre');d.id='bootErr';(document.body||document.documentElement).appendChild(d)}d.style.cssText='position:fixed;left:8px;right:8px;top:80px;z-index:99999;background:#fff3f3;color:#b00;border:1px solid #d33;padding:12px;font-size:14px;white-space:pre-wrap;border-radius:10px';d.textContent='앱 오류: '+m+'\n\n이 화면을 캡처해서 담당자에게 보내 주세요.'};
-window.onerror=function(m,src,l,c){window.__showErr(m+' (줄 '+l+':'+c+')')};
+window.onerror=function(m,src,l,c){if(!l||m==='Script error.'||(src&&src.indexOf(location.origin)!==0))return;window.__showErr(m+' (줄 '+l+':'+c+')')};
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;window.__showErr((r&&(r.stack||r.message))||String(r))});
 </script>
 <script src="app.js?v=2026.12.14b"></script>
