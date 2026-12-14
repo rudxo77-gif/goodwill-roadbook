@@ -119,6 +119,8 @@ async function pushUI(){const st=$('#pst'),bn=$('#pn'),bt=$('#pt');if(!st)return
   bn.textContent=on?'알림 끄기':'알림 켜기';bn.className=on?'':'pri';bt.hidden=!on;
   bn.onclick=async()=>{bn.disabled=true;try{if(on){await pushOff();toast('알림을 껐어요.')}else{await pushOn();toast('알림을 켰어요.')}}catch(e){toast(e.message)}bn.disabled=false;pushUI()};
   bt.onclick=async()=>{try{await rpc('api_push_test',{p_token:TOKEN});toast('시험 알림을 보냈어요. 몇 초 안에 도착해요.')}catch(e){toast(e.message)}}}
+/* 홈 화면 아이콘 숫자 = 내 결재 대기 건수 (지원하는 기기에서만) */
+function setBadge(n){try{if(n>0&&navigator.setAppBadge)navigator.setAppBadge(n).catch(()=>{});else if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{})}catch(e){}}
 let pushSynced=false;
 function pushSync(){if(pushSynced||!TOKEN)return;pushSynced=true;
   pushSub().then(sub=>{if(sub&&Notification.permission==='granted')return rpc('api_push_subscribe',{p_token:TOKEN,p_sub:sub.toJSON(),p_ua:navigator.userAgent})
@@ -144,7 +146,7 @@ view.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.
 
 function render(){if(!D)return;chain();
   document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===tab));
-  const mine=pending().filter(p=>p.o===D.me.name).length;const b=$('#apb');b.hidden=!mine;b.textContent=mine;
+  const mine=pending().filter(p=>p.o===D.me.name).length;const b=$('#apb');b.hidden=!mine;b.textContent=mine;setBadge(mine);
   $('#sub').textContent={trip:'차량운행일지',work:'근무상황부',ord:'출장명령서',bd:'게시판',ap:'결재함'}[tab];$('#subt').textContent=lastAt?lastAt+' 기준':'';
   
   const fab=$('#fab');fab.hidden=tab==='ap';fab.textContent={trip:'+ 운행 기록',work:'+ 근무상황',ord:'+ 출장명령서',bd:'+ 글쓰기'}[tab]||'';

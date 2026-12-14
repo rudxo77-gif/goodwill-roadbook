@@ -1,5 +1,5 @@
 /* 굿윌 로드북 서비스 워커: 항상 최신 화면을 먼저 받고, 인터넷이 끊기면 마지막 화면을 보여 줌 */
-const CACHE = 'roadbook-v2';
+const CACHE = 'roadbook-v3';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
@@ -16,6 +16,9 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
+  if (typeof d.badge === 'number' && self.navigator && self.navigator.setAppBadge) {
+    (d.badge > 0 ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge()).catch(() => {});
+  }
   e.waitUntil(self.registration.showNotification(d.title || '굿윌 로드북', {
     body: d.body || '', tag: d.tag || 'roadbook', renotify: true,
     icon: 'icon-192.png', data: { url: d.url || './' }
