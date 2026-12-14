@@ -54,7 +54,7 @@ async function load(quiet){
   const before=D?snap():null;
   try{if(!quiet&&!D)busy(true,'불러오는 중…');
     const [b,p]=await Promise.all([rpc('api_bootstrap',{p_token:TOKEN}),rpc('api_posts',{p_token:TOKEN}).catch(()=>[])]);
-    D=b;D.posts=p||[];norm();$('#meName').textContent=D.me.name;$('#login').classList.remove('on');syncDL();
+    D=b;D.posts=p||[];norm();pushSync();$('#meName').textContent=D.me.name;$('#login').classList.remove('on');syncDL();
     const n=new Date();lastAt=pad2(n.getHours())+':'+pad2(n.getMinutes());render();
     if(!before)return null;const after=snap();let add=0,chg=0,del=0;
     Object.keys(after).forEach(k=>{if(!(k in before))add++;else if(before[k]!==after[k])chg++});Object.keys(before).forEach(k=>{if(!(k in after))del++});
@@ -97,6 +97,34 @@ function mstat(v,k){const cur=curOdo(v.id),L=lastM(v,k),it=+v.int[k];
   if(k==='insp'){if(!v.nextInsp)return{lvl:'none',txt:'예정일 없음',L};const d=days(today(),v.nextInsp);return{lvl:d<0?'bad':d<45?'warn':'ok',txt:d<0?`${-d}일 지남`:`D-${d}`,L,next:v.nextInsp}}
   if(k==='wash'){if(!L)return{lvl:'none',txt:'기록 없음',L};const d=days(L.d,today());return{lvl:d>60?'warn':'ok',txt:`${d}일 전`,L}}
   if(!L||!L.km||!it)return{lvl:'none',txt:'기록 없음',L,it};const next=+L.km+it,rem=next-cur;return{lvl:rem<0?'bad':rem<it*.15?'warn':'ok',txt:rem<0?`${won(-rem)}km 초과`:`${won(rem)}km 남음`,L,it,next}}
+
+/* ===== 결재 푸시 알림 ===== */
+const VAPID='BEWultCDmqaSx6Hzlh3fRMXvgEkdkiIuIJHX2LwU_1zkF98Vx2l80cfv8rWAdKT0M9wcryxuHwZea3X8qVUTdVI';
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function b64u(s){s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+async function pushSub(){if(!pushOK())return null;const r=await navigator.serviceWorker.ready;return r.pushManager.getSubscription()}
+async function pushOn(){
+  if(!pushOK())throw new Error(isIOS&&!standalone()?'아이폰은 사파리 공유 버튼 → 홈 화면에 추가 후, 홈 화면의 굿윌 로드북 아이콘으로 열어서 켜 주세요.':'이 브라우저는 알림을 지원하지 않아요. 크롬이나 삼성 인터넷으로 열어 주세요.');
+  const p=await Notification.requestPermission();
+  if(p!=='granted')throw new Error('알림이 허용되지 않았어요. 휴대폰 설정에서 이 앱의 알림을 켜 주세요.');
+  const r=await navigator.serviceWorker.ready;let sub=await r.pushManager.getSubscription();
+  if(!sub)sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+  await rpc('api_push_subscribe',{p_token:TOKEN,p_sub:sub.toJSON(),p_ua:navigator.userAgent});store.set('gw_push','1')}
+async function pushOff(){try{const sub=await pushSub();if(sub){try{await rpc('api_push_unsubscribe',{p_token:TOKEN,p_endpoint:sub.endpoint})}catch(e){}await sub.unsubscribe()}}catch(e){}store.set('gw_push',null)}
+async function pushUI(){const st=$('#pst'),bn=$('#pn'),bt=$('#pt');if(!st)return;
+  let on=false;try{on=pushOK()&&Notification.permission==='granted'&&!!(await pushSub())}catch(e){}
+  st.textContent=on?'이 기기로 결재 알림을 받고 있어요.':!pushOK()?(isIOS&&!standalone()?'아이폰은 홈 화면에 추가한 앱으로 열었을 때만 알림을 켤 수 있어요. (사파리 공유 버튼 → 홈 화면에 추가)':'이 브라우저는 알림을 지원하지 않아요. 크롬이나 삼성 인터넷으로 열어 주세요.'):Notification.permission==='denied'?'알림이 차단돼 있어요. 휴대폰 설정 → 알림에서 굿윌 로드북(또는 브라우저)을 허용해 주세요.':'결재할 문서가 생기면 휴대폰으로 알려 드려요.';
+  bn.textContent=on?'알림 끄기':'알림 켜기';bn.className=on?'':'pri';bt.hidden=!on;
+  bn.onclick=async()=>{bn.disabled=true;try{if(on){await pushOff();toast('알림을 껐어요.')}else{await pushOn();toast('알림을 켰어요.')}}catch(e){toast(e.message)}bn.disabled=false;pushUI()};
+  bt.onclick=async()=>{try{await rpc('api_push_test',{p_token:TOKEN});toast('시험 알림을 보냈어요. 몇 초 안에 도착해요.')}catch(e){toast(e.message)}}}
+let pushSynced=false;
+function pushSync(){if(pushSynced||!TOKEN)return;pushSynced=true;
+  pushSub().then(sub=>{if(sub&&Notification.permission==='granted')return rpc('api_push_subscribe',{p_token:TOKEN,p_sub:sub.toJSON(),p_ua:navigator.userAgent})
+    if(!store.get('gw_push_hint')&&pushOK()&&D&&D.me&&['팀장','사무국장','시설장'].includes(D.me.level)){store.set('gw_push_hint','1');setTimeout(()=>toast('내 정보에서 결재 알림을 켤 수 있어요.'),1500)}}).catch(()=>{})}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='open-ap'){tab='ap';if(D)render();refresh()}else if(e.data==='refresh')refresh()});
+if(location.hash==='#ap'){tab='ap';history.replaceState(null,'',location.pathname+location.search)}
 
 /* ===== 결재 ===== */
 const owner=(r,slot)=>slot==='stf'?(r.who||''):slot==='tl'?(D.owners.tl[staff(r.who).d]||''):(D.owners[slot]||'');
@@ -459,12 +487,13 @@ function setForm(){
    ${Object.entries(o.tl||{}).map(([d,n])=>`<div>${esc(d)} 팀장: <b>${esc(n)}</b></div>`).join('')}
    <div>출장명령서 협조(인사): <b>${esc(o.hr||'미지정')}</b></div>
    <p class="msg">PIN·소속·결재레벨은 구글 시트 ‘웹앱 계정’에서 바뀌어요.</p></fieldset>
+  <fieldset><legend>결재 알림</legend><p class="msg" id="pst" style="margin:0 0 10px">확인 중…</p><div class="row"><button type="button" id="pn" class="grow">알림 켜기</button><button type="button" id="pt" hidden>시험 알림</button></div></fieldset>
   <button type="button" id="rl">지금 새로고침</button>
   <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.14</p>
   <button type="button" id="lo" style="color:var(--red)">로그아웃</button>
   <div class="act"><button type="button" id="cx" class="pri">닫기</button></div></div>`;
-  $('#cx').onclick=close;$('#rl').onclick=async()=>{close();await refresh()};
-  $('#lo').onclick=async()=>{try{await rpc('api_logout',{p_token:TOKEN})}catch(e){}TOKEN=null;store.set('gw_token',null);D=null;close();view.innerHTML='';showLogin()};
+  $('#cx').onclick=close;pushUI();$('#rl').onclick=async()=>{close();await refresh()};
+  $('#lo').onclick=async()=>{await pushOff();try{await rpc('api_logout',{p_token:TOKEN})}catch(e){}TOKEN=null;store.set('gw_token',null);D=null;close();view.innerHTML='';showLogin()};
 }
 
 /* ===== 인쇄 ===== */

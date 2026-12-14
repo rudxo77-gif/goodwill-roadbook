@@ -316,7 +316,7 @@ window.__showErr=function(m){var d=document.getElementById('bootErr');if(!d){d=d
 window.onerror=function(m,src,l,c){window.__showErr(m+' (줄 '+l+':'+c+')')};
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;window.__showErr((r&&(r.stack||r.message))||String(r))});
 </script>
-<script src="app.js?v=2026.12.14"></script>
+<script src="app.js?v=2026.12.14b"></script>
 <script>
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 </script>
