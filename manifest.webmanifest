@@ -1,0 +1,16 @@
+{
+  "name": "굿윌 로드북",
+  "short_name": "굿윌 로드북",
+  "description": "굿윌스토어 송파점 차량운행일지·근무상황부·출장명령서·결재",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f2f7",
+  "theme_color": "#f2f2f7",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
