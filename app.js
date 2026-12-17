@@ -446,8 +446,8 @@ function tripForm(id){
   f.addEventListener('change',e2=>{if(e2.target.name==='veh')check()});
   check();
   const otHint=()=>{if(t.ot.length)return;const sg=otSegs(f.d.value,f.t1.value,f.t2.value),h=$('#lth');
-    if(sg.length){if(!f.lt.dataset.touched)f.lt.checked=true;h.textContent=`${isHoliday(f.d.value)?'휴일':'근무시간 밖'} 운행 · ${sg.map(x=>x.join('~')).join(', ')} 초과근무로 운전자·동승자(직원) 각각 기록`}
-    else{if(!f.lt.dataset.touched)f.lt.checked=false;h.textContent='근무시간(09:00~18:00) 밖이나 휴일 운행일 때'}};
+    if(sg.length){h.innerHTML=`<b style="color:var(--accent,#007aff)">${isHoliday(f.d.value)?'휴일':'근무시간 밖'} 운행이에요 (${sg.map(x=>x.join('~')).join(', ')}).</b> 초과근무명령서로 넣으려면 체크해 주세요. 운전자·동승자(직원) 각각 기록돼요`}
+    else{if(!f.lt.dataset.touched)f.lt.checked=false;h.textContent='근무시간(09:00~18:00) 밖이나 휴일 운행일 때 체크'}};
   f.lt.addEventListener('change',()=>{f.lt.dataset.touched=1});['d','t1','t2'].forEach(n=>f[n].addEventListener('input',otHint));otHint();
   const drop=u=>{if(u&&GS)gs('deletePhoto',TOKEN,u).catch(()=>{})};
   const phView=img=>{const b=$('#phv');
@@ -602,7 +602,7 @@ function setForm(){
    <p class="msg">PIN·소속·결재레벨은 구글 시트 ‘웹앱 계정’에서 바뀌어요.</p></fieldset>
   <fieldset><legend>결재 알림</legend><p class="msg" id="pst" style="margin:0 0 10px">확인 중…</p><div class="row"><button type="button" id="pn" class="grow">알림 켜기</button><button type="button" id="pt" hidden>시험 알림</button></div></fieldset>
   <button type="button" id="rl">지금 새로고침</button>
-  <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.15</p>
+  <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.17</p>
   <button type="button" id="lo" style="color:var(--red)">로그아웃</button>
   <div class="act"><button type="button" id="cx" class="pri">닫기</button></div></div>`;
   $('#cx').onclick=close;pushUI();$('#rl').onclick=async()=>{close();await refresh()};
