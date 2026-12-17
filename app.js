@@ -113,7 +113,7 @@ const hm=m=>m?`${Math.floor(m/60)?Math.floor(m/60)+'시간':''}${m%60?(Math.floo
 function otSegs(d,t1,t2){if(!d||!t1)return[];t2=t2||t1;if(t2<t1)return[];
   if(isHoliday(d))return t2>t1?[[t1,t2]]:[];
   const s=[];if(t1<OT_AM)s.push([t1,t2<OT_AM?t2:OT_AM]);if(t2>OT_PM)s.push([t1>OT_PM?t1:OT_PM,t2]);return s.filter(([a,b])=>b>a)}
-const otMin=o=>mins(o.c1||o.t1,o.c2||o.t2);
+const otMin=o=>Math.max(0,mins(o.c1||o.t1,o.c2||o.t2)-(+o.brk||0));
 const otTeam=o=>o.team||staff(o.who).d;
 const otdOf=(team,d)=>D.otms.find(m=>m.id===d+'_'+team);
 const anySigned=m=>!!m&&Object.values(m.sig||{}).some(signed);
@@ -189,7 +189,7 @@ function printOt(list){
     const up=L.filter(o=>o.t1<OT_AM&&!isHoliday(d)),dn=L.filter(o=>!(o.t1<OT_AM&&!isHoliday(d)));
     for(let i=0;i<Math.max(1,Math.ceil(up.length/8),Math.ceil(dn.length/8));i++)pages.push({d,tm,up:up.slice(i*8,i*8+8),dn:dn.slice(i*8,i*8+8),M:otdOf(tm,d)})});
   const rowsHtml=(L,label)=>{const r=[...L];while(r.length<8)r.push(null);
-    return `<tr><th colspan="8" style="text-align:left;background:#f5f6fa">${label}</th></tr>`+r.map(o=>o?`<tr style="height:30px"><td class="c">${esc(o.who)}</td><td class="c">${esc(staff(o.who).p)}</td><td class="c">${esc(o.t1)}~${esc(o.t2)}</td><td>${esc(o.work||'')}${o.trip?' <span class="pgnote">[운행]</span>':''}</td><td class="c">${o.due?md(o.due):''}</td><td class="c">${o.c1||o.c2?esc(o.c1||o.t1)+'~'+esc(o.c2||o.t2):''}</td><td class="c">${hm(otMin(o))}</td><td></td></tr>`:'<tr style="height:30px"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join('')};
+    return `<tr><th colspan="8" style="text-align:left;background:#f5f6fa">${label}</th></tr>`+r.map(o=>o?`<tr style="height:30px"><td class="c">${esc(o.who)}</td><td class="c">${esc(staff(o.who).p)}</td><td class="c">${esc(o.t1)}~${esc(o.t2)}</td><td>${esc(o.work||'')}${o.trip?' <span class="pgnote">[운행]</span>':''}</td><td class="c">${o.due?md(o.due):''}</td><td class="c">${o.c1||o.c2?esc(o.c1||o.t1)+'~'+esc(o.c2||o.t2):''}</td><td class="c">${hm(otMin(o))}${+o.brk?`<div class="pgnote">휴게 ${o.brk}분 제외</div>`:''}</td><td></td></tr>`:'<tr style="height:30px"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join('')};
   const html=pages.map(p=>{const tot=[...p.up,...p.dn].reduce((s,o)=>s+otMin(o),0);const done=p.M&&slotsOf('m').every(s=>signed(p.M.sig[s]));
     return `<div class="pg"><h3 style="font-size:26px;letter-spacing:.12em">초과근무명령서</h3>
   <div style="display:flex;justify-content:flex-end;margin:0 0 12px;clear:both"><table class="appr" style="width:auto;margin:0;float:none"><tr><th rowspan="2" style="width:28px">결<br>재</th>${slotsOf('m').map(k=>`<th style="width:84px">${SLOT[k]}</th>`).join('')}</tr><tr style="height:64px">${slotsOf('m').map(k=>`<td class="c">${p.M?psig(p.M.sig[k]):''}</td>`).join('')}</tr></table></div>
@@ -222,7 +222,7 @@ async function pushUI(){const st=$('#pst'),bn=$('#pn'),bt=$('#pt');if(!st)return
   bn.onclick=async()=>{bn.disabled=true;try{if(on){await pushOff();toast('알림을 껐어요.')}else{await pushOn();toast('알림을 켰어요.')}}catch(e){toast(e.message)}bn.disabled=false;pushUI()};
   bt.onclick=async()=>{try{await rpc('api_push_test',{p_token:TOKEN});toast('시험 알림을 보냈어요. 몇 초 안에 도착해요.')}catch(e){toast(e.message)}}}
 /* 홈 화면 아이콘 숫자 = 내 결재 대기 건수 (지원하는 기기에서만) */
-function setBadge(n){try{if(n>0&&navigator.setAppBadge)navigator.setAppBadge(n).catch(()=>{});else if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{})}catch(e){}}
+function setBadge(n){postParent(n);try{if(n>0&&navigator.setAppBadge)navigator.setAppBadge(n).catch(()=>{});else if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{})}catch(e){}}
 let pushSynced=false;
 function pushSync(){if(pushSynced||!TOKEN)return;pushSynced=true;
   pushSub().then(sub=>{if(sub&&Notification.permission==='granted')return rpc('api_push_subscribe',{p_token:TOKEN,p_sub:sub.toJSON(),p_ua:navigator.userAgent})
@@ -765,7 +765,22 @@ function printOrder(o){
   showPrint(`출장명령서 제${y}-${o.no}호`,html,false);
 }
 
-load();
+/* ===== 내손안의 굿윌 사무실 연결 =====
+   ?sso=코드 : 사무실 앱이 보낸 한 번 쓰는 코드로 자동 로그인
+   ?embed=1&tab=work|ord|ap|trip&sub=ot : 사무실 앱 안(iframe)에서 한 화면만 보여 줌(아래 탭바 숨김) */
+const QS=new URLSearchParams(location.search),EMBED=QS.get('embed')==='1';
+const postParent=n=>{if(EMBED)try{parent.postMessage({gwRoadbook:{pending:n,name:D&&D.me&&D.me.name}},location.origin)}catch(e){}};
+(async()=>{
+  const t=QS.get('tab');if(['trip','work','ord','ap','bd'].includes(t))tab=t;
+  if(QS.get('sub')==='ot'){tab='work';wSub='ot'}else if(tab==='work')wSub='work';
+  if(EMBED)document.documentElement.classList.add('embed');
+  const code=QS.get('sso');
+  if(code){QS.delete('sso');history.replaceState(null,'',location.pathname+(QS.toString()?'?'+QS:'')+location.hash);
+    try{const r=await rpc('api_sso',{p_code:code});
+      if(r&&r.token){TOKEN=r.token;store.set('gw_token',TOKEN);store.set('gw_name',r.name)}else if(r&&r.error)toast(r.error)}catch(e){toast(e.message)}}
+  load();
+})();
+
 }
 
 
