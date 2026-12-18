@@ -123,7 +123,7 @@ function linkedOts(names,t,olds){const segs=otSegs(t.d,t.t1,t.t2),out=[];
     const old=olds.find(x=>x.who===n&&(+x.seg||0)===i);
     out.push(Object.assign({},old||{id:uid(),work:`${t.dest} ${t.purp} (차량운행)`.trim()},{who:n,team:staff(n).d,d:t.d,t1:sg[0],t2:sg[1],cls:isHoliday(t.d)?'휴일':'평일',trip:t.id,auto:true,seg:i}))}));
   return out}
-function wsSeg(){const b=(k,l)=>`<button type="button" data-ws="${k}" aria-pressed="${wSub===k}" style="flex:1;min-height:40px;border-radius:10px;border:0;font-weight:600;${wSub===k?'background:var(--cell,#fff);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)':'background:transparent;color:var(--mute)'}">${l}</button>`;
+function wsSeg(){if(typeof EMBED!=='undefined'&&EMBED)return '';const b=(k,l)=>`<button type="button" data-ws="${k}" aria-pressed="${wSub===k}" style="flex:1;min-height:40px;border-radius:10px;border:0;font-weight:600;${wSub===k?'background:var(--cell,#fff);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)':'background:transparent;color:var(--mute)'}">${l}</button>`;
   return `<div style="display:flex;gap:4px;padding:3px;margin:0 0 12px;border-radius:12px;background:rgba(118,118,128,.14)">${b('work','근무상황부')}${b('ot','초과근무')}</div>`}
 function wsWire(){view.querySelectorAll('[data-ws]').forEach(b=>b.onclick=()=>{wSub=b.dataset.ws;render();scrollTo(0,0)})}
 
