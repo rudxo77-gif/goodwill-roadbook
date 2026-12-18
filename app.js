@@ -153,7 +153,7 @@ function rOt(){
     const done=M&&slotsOf('m').every(s=>signed(M.sig[s]));
     return `<div class="card"><div><div class="t2">${md(d)}(${wd(d)}) · ${esc(tm)} · ${isHoliday(d)?'휴일':'평일'} · ${done?'<b style="color:var(--ok)">결재 완료</b>':anySigned(M)?'결재 진행 중 · 잠김':'결재 대기'}</div>
     ${L.filter(o=>!otWho||o.who===otWho).map(o=>`<div class="nod" data-k="ot" data-id="${esc(o.id)}" role="button" tabindex="0" style="padding:8px 0;border-top:1px solid var(--line)"><div class="t1">${esc(o.who)} · ${esc(o.t1)}–${esc(o.t2)} <span class="tag g">${hm(otMin(o))}</span> <span class="t2">이달 누적 ${hm(otCum(o))}</span>${o.c1||o.c2?` <span class="t2">변경 ${esc(o.c1||o.t1)}–${esc(o.c2||o.t2)}</span>`:''}</div><div class="t2">${esc(o.work||'')}${o.due?` · 처리시한 ${md(o.due)}`:''}</div><div class="tags">${o.trip?'<span class="tag">차량운행</span>':''}${o.trip&&D.works.some(w=>w.trip===o.trip&&w.who===o.who)?'<span class="tag">근무상황부</span>':''}</div></div>`).join('')}
-    ${M?sigBoxes(M,'m'):''}<div class="row" style="margin:10px 0 0"><button class="grow" data-otpd="${esc(k)}">${isPC()?'이 날 인쇄':'이 날 미리보기'}</button></div></div></div>`};
+    ${M?sigBoxes(M,'m'):''}<div class="row" style="margin:10px 0 0">${anySigned(M)?`<button data-otmx="${esc(M.id)}" style="color:var(--red)">결재 수정</button>`:''}<button class="grow" data-otpd="${esc(k)}">${isPC()?'이 날 인쇄':'이 날 미리보기'}</button></div></div></div>`};
   view.innerHTML=wsSeg()+`<div class="row"><select id="ow" class="grow" aria-label="직원"><option value="">전체 직원</option>${D.accounts.map(s=>`<option ${s.n===otWho?'selected':''}>${esc(s.n)}</option>`).join('')}</select><input type="month" id="oym" value="${esc(otYM)}" aria-label="월" style="max-width:170px"></div>
   <p class="msg" style="margin:0 0 12px">평일 ${OT_AM} 전이나 ${OT_PM} 후, 토·일·공휴일 근무가 초과근무예요. 명령서는 <b>날짜·팀마다</b> 만들어져 협조(인사) → 팀장 → 사무국장 → 원장 순으로 결재해요. 운행일지에서 <b>초과근무명령서 작성</b>을 체크하면 운전자·동승자 것이 자동으로 들어와요.</p>
   <div class="row" style="flex-wrap:wrap">${OT_TEAMS.map(tm=>{const n=all.filter(o=>teamN(otTeam(o))===tm).length;return `<button class="grow" data-otpm="${esc(tm)}" ${n?'':'disabled'}>${esc(tm)} ${+m}월 ${isPC()?'인쇄':'보기'} (${n})</button>`}).join('')}<button class="grow pri" data-otpm="*" ${all.length?'':'disabled'}>${+m}월 모든 팀 ${isPC()?'인쇄':'보기'}</button></div>
@@ -161,27 +161,43 @@ function rOt(){
   <div class="list">${keys.length?keys.map(dayCard).join(''):'<p class="empty">기록이 없어요. 아래 + 초과근무로 적어 주세요.</p>'}</div>`;
   wsWire();
   $('#ow').onchange=e=>{otWho=e.target.value;render()};$('#oym').onchange=e=>{if(e.target.value){otYM=e.target.value;render()}};
+  view.querySelectorAll('[data-otmx]').forEach(b=>b.onclick=e=>{e.stopPropagation();otmForm(b.dataset.otmx)});
   view.querySelectorAll('[data-otpd]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.otpd;printOt([[k.slice(0,10),k.slice(11)]])});
   view.querySelectorAll('[data-otpm]').forEach(b=>b.onclick=e=>{e.stopPropagation();const tm=b.dataset.otpm;
     const ks=[...new Set(all.filter(o=>tm==='*'||teamN(otTeam(o))===tm).map(o=>o.d+'_'+otTeam(o)))].sort();printOt(ks.map(k=>[k.slice(0,10),k.slice(11)]))});
 }
 
+async function otmReset(list){busy(true,'결재 취소 중…');
+  try{for(const m of list){const r=await rpc('api_unsign',{p_token:TOKEN,p_kind:'otm',p_id:m.id,p_slot:null});if(r&&r.error)throw new Error(r.error)}}finally{busy(false)}}
+/* 날짜·팀 명령서 결재 수정 (서명 취소) */
+function otmForm(id){
+  const M=D.otms.find(m=>m.id===id);if(!M||!anySigned(M)){close();render();return}
+  open();
+  sh.innerHTML=`<h2>초과근무명령서 결재 수정</h2><p class="sub">${md(M.d)}(${wd(M.d)}) · ${esc(M.team)} · ${+M.n||0}건 ${hm(+M.mins||0)}</p><form class="f" id="F">
+  ${unsignHtml('otm',M)}
+  <p class="msg">서명을 취소하면 그 칸부터 다시 결재해요. 기록 내용을 고치려면 명령서의 직원 줄을 눌러 고친 뒤 저장하세요. 저장하면 이 날 명령서 서명이 모두 취소돼요.</p>
+  <div class="act"><button type="button" id="cx" class="pri">닫기</button></div></form>`;
+  $('#cx').onclick=close;
+  wireUnsign($('#F'),'otm',M,()=>{render();otmForm(id)});
+}
+
 function otForm(id){
   const o0=D.ots.find(o=>o.id===id),e=!!o0;
   const o=o0?JSON.parse(JSON.stringify(o0)):{who:otWho||D.me.name,d:today(),t1:OT_PM,t2:'20:00',work:'',due:'',c1:'',c2:''};
-  const lk=e&&otLocked(o);
+  const M0=e?otdOf(otTeam(o0),o0.d):null,lk=e&&anySigned(M0);
   sh.innerHTML=`<h2>${e?'초과근무 수정':'초과근무 기록'}</h2><p class="sub">날짜·팀별 명령서로 묶여 협조(인사) → 팀장 → 사무국장 → 원장 결재</p><form class="f" id="F">
-  <label>성명<select name="who" required ${lk?'disabled':''}>${staffOpt(o.who)}</select></label>
-  <label>날짜<input type="date" name="d" value="${esc(o.d)}" required ${lk?'disabled':''}></label>
-  <div class="two"><label>명령 시작<input type="time" name="t1" value="${esc(o.t1)}" required ${lk?'disabled':''}></label><label>명령 종료<input type="time" name="t2" value="${esc(o.t2)}" required ${lk?'disabled':''}></label></div>
+  <label>성명<select name="who" required>${staffOpt(o.who)}</select></label>
+  <label>날짜<input type="date" name="d" value="${esc(o.d)}" required></label>
+  <div class="two"><label>명령 시작<input type="time" name="t1" value="${esc(o.t1)}" required></label><label>명령 종료<input type="time" name="t2" value="${esc(o.t2)}" required></label></div>
   <div class="msg" id="oth"></div>
-  <label>해야 할 일 (구체적으로)<input name="work" value="${esc(o.work)}" maxlength="80" required placeholder="예) 기증 물품 정리, 행사 준비" ${lk?'disabled':''}></label>
-  <label>처리시한<input type="date" name="due" value="${esc(o.due)}" ${lk?'disabled':''}></label>
-  <fieldset><legend>변경된 시간 (실제로 다르게 일했을 때만)</legend><div class="two"><label>시작<input type="time" name="c1" value="${esc(o.c1)}" ${lk?'disabled':''}></label><label>종료<input type="time" name="c2" value="${esc(o.c2)}" ${lk?'disabled':''}></label></div></fieldset>
+  <label>해야 할 일 (구체적으로)<input name="work" value="${esc(o.work)}" maxlength="80" required placeholder="예) 기증 물품 정리, 행사 준비"></label>
+  <label>처리시한<input type="date" name="due" value="${esc(o.due)}"></label>
+  <fieldset><legend>변경된 시간 (실제로 다르게 일했을 때만)</legend><div class="two"><label>시작<input type="time" name="c1" value="${esc(o.c1)}"></label><label>종료<input type="time" name="c2" value="${esc(o.c2)}"></label></div></fieldset>
   ${o.trip?`<p class="msg">차량운행일지와 연동된 기록이에요.${D.works.some(w=>w.trip===o.trip&&w.who===o.who)?' 근무상황부에도 같은 운행이 ‘출장’으로 있어요.':''}</p>`:''}
-  ${lk?'<p class="msg warn">이 날 초과근무명령서에 결재 서명이 있어 고칠 수 없어요. 고치려면 결재권자나 사무국장·원장이 서명을 취소해야 해요.</p><div class="act"><button type="button" id="cx" class="pri">닫기</button></div>':actions(e)}</form>`;
+  ${lk?`${unsignHtml('otm',M0)}<p class="msg warn">이 날 ${esc(M0.team)} 초과근무명령서에 결재 서명이 있어요. 고치거나 지우면 <b>이 날 명령서 서명이 모두 취소</b>되고 처음부터 다시 결재해요.</p>`:''}
+  ${actions(e)}</form>`;
   const f=$('#F');
-  if(lk){$('#cx').onclick=close;return}
+  if(lk)wireUnsign(f,'otm',M0,()=>openForm('ot',o.id));
   const upd=()=>{const d=f.d.value,a=f.t1.value,b=f.t2.value,h=$('#oth');
     if(!d||!a||!b){h.className='msg';h.textContent='';return false}
     if(b<=a){h.className='msg bad';h.textContent='종료가 시작보다 늦어야 해요.';return false}
@@ -190,11 +206,14 @@ function otForm(id){
     const t=sg.reduce((s,[x,y])=>s+mins(x,y),0);h.className=t===mins(a,b)?'msg ok':'msg warn';
     h.textContent=t===mins(a,b)?`평일 초과근무 · ${hm(t)}`:`규칙(근무 전 30분 단위·근무 후 10분 단위, 30분 이상)에 맞춰 ${sg.map(x=>x[0]+'~'+x[1]).join(', ')} (${hm(t)})로 저장돼요.`;return true};
   f.oninput=upd;upd();
-  wire(()=>delRow('ot',o.id));
+  wire(async()=>{if(lk){if(!confirm(`이 기록을 지우면 ${md(o0.d)} ${M0.team} 초과근무명령서의 결재 서명이 모두 취소돼요. 지울까요?`))throw new Error('삭제를 멈췄어요');await otmReset([M0])}
+    await delRow('ot',o.id);await load(true)});
   f.onsubmit=async ev=>{ev.preventDefault();if(!upd()){toast('시간을 확인해 주세요');return}
     const who=val(f,'who');const r=Object.assign(o,{id:o.id||uid(),who,team:staff(who).d,d:val(f,'d'),t1:val(f,'t1'),t2:val(f,'t2'),cls:isHoliday(val(f,'d'))?'휴일':'평일',work:val(f,'work'),due:val(f,'due'),c1:val(f,'c1'),c2:val(f,'c2')});
-    if(otLocked(r)){toast('그 날 초과근무명령서에 이미 결재 서명이 있어요');return}
-    r.team=teamN(r.team);const rows=[r];{const sg=otSegs(r.d,r.t1,r.t2);if(sg.length){r.t1=sg[0][0];r.t2=sg[0][1];r.seg=sg[0][2];if(sg[1])rows.push(Object.assign({},r,{id:uid(),t1:sg[1][0],t2:sg[1][1],seg:sg[1][2],c1:'',c2:''}))}}
+    r.team=teamN(r.team);
+    const hit=[...new Set([M0,otdOf(r.team,r.d)])].filter(anySigned);
+    if(hit.length){if(!confirm(`저장하면 ${hit.map(m=>md(m.d)+' '+m.team).join(', ')} 초과근무명령서의 결재 서명이 모두 취소되고 처음부터 다시 결재해요. 저장할까요?`))return;
+      try{await otmReset(hit)}catch(er){toast(er.message);return}}const rows=[r];{const sg=otSegs(r.d,r.t1,r.t2);if(sg.length){r.t1=sg[0][0];r.t2=sg[0][1];r.seg=sg[0][2];if(sg[1])rows.push(Object.assign({},r,{id:uid(),t1:sg[1][0],t2:sg[1][1],seg:sg[1][2],c1:'',c2:''}))}}
     rows.forEach(x=>{if(x.c1&&x.c2){const c=otSegs(x.d,x.c1,x.c2)[0];if(c){x.c1=c[0];x.c2=c[1]}}});
     try{await saveRows(rows.map(x=>({kind:'ot',row:x})));otYM=r.d.slice(0,7);await load(true);close();render();toast('저장했어요. 그 날 명령서로 결재가 올라가요')}catch(er){toast(er.message)}};
 }
@@ -376,7 +395,11 @@ const ov=$('#ov'),sh=$('#sh');
 ov.onclick=e=>{if(e.target===ov)close()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('#pv').classList.remove('on')}});
 const close=()=>{ov.classList.remove('on');document.body.style.overflow=''};
-const open=()=>{ov.classList.add('on');sh.scrollTop=0;document.body.style.overflow='hidden'};
+function fitOv(){if(!document.documentElement.classList.contains('embed'))return;
+  try{const fe=window.frameElement;if(!fe)return;let r=fe.getBoundingClientRect();const H=parent.innerHeight;
+    if(ov.classList.contains('on')&&(Math.min(r.bottom,H)-Math.max(r.top,0))<480){fe.scrollIntoView({block:'start'});r=fe.getBoundingClientRect()}
+    const st=document.documentElement.style;st.setProperty('--ovt',Math.max(0,-r.top)+'px');st.setProperty('--ovb',Math.max(0,r.bottom-H)+'px')}catch(e){}}
+const open=()=>{ov.classList.add('on');fitOv();sh.scrollTop=0;document.body.style.overflow='hidden'};
 const opt=(arr,sel)=>arr.map(x=>`<option ${x===sel?'selected':''}>${esc(x)}</option>`).join('');
 const staffOpt=sel=>`<option value="">선택</option>`+D.accounts.map(s=>`<option value="${esc(s.n)}" ${s.n===sel?'selected':''}>${esc(s.n)} · ${esc(s.d)} ${esc(s.p)}</option>`).join('');
 const val=(f,n)=>f.elements[n]?.value?.trim()??'';
@@ -556,11 +579,11 @@ function workForm(id){
 }
 
 function unsignHtml(kind,doc){
-  const slots=slotsOf(kind==='order'?'o':'w').filter(s=>signed(doc.sig[s]));
+  const slots=slotsOf(kind==='order'?'o':kind==='otm'?'m':'w').filter(s=>signed(doc.sig[s]));
   if(!slots.length)return '';
   return `<fieldset><legend>결재 수정 (서명 취소)</legend><div style="display:grid;gap:8px">${slots.map(s=>{const g=doc.sig[s];return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span><b>${SLOT[s]}</b> · ${esc(g.n)} (${md(g.at)})</span><button type="button" data-unsign="${s}" style="min-height:38px;padding:0 12px;color:var(--red)">서명 취소</button></div>`}).join('')}${slots.length>1?`<button type="button" data-unsign="ALL" style="min-height:42px;color:var(--red)">결재 전체 초기화</button>`:''}</div></fieldset>`;
 }
-function wireUnsign(form,kind,doc){
+function wireUnsign(form,kind,doc,reopen){
   form.querySelectorAll('[data-unsign]').forEach(b=>b.onclick=async()=>{
     const s=b.dataset.unsign;
     if(!confirm(s==='ALL'?'이 문서의 모든 결재 서명을 취소할까요?':`${SLOT[s]} 결재 서명을 취소할까요?`))return;
@@ -570,7 +593,7 @@ function wireUnsign(form,kind,doc){
       if(r&&r.error)throw new Error(r.error);
       if(kind==='order'&&doc.pdf_url){try{await gs('makeOrderPdf',TOKEN,doc.id)}catch(e){}}
       await load(true);
-      openForm(kind==='order'?'ord':'work',doc.id);
+      if(reopen)reopen();else openForm(kind==='order'?'ord':'work',doc.id);
       toast('결재를 취소했어요. 다시 결재할 수 있어요');
     }catch(er){toast((er.message||'').includes('api_unsign')?'수파베이스에 결재 수정 SQL을 먼저 적용해 주세요':er.message)}finally{busy(false)}
   });
@@ -641,7 +664,7 @@ function setForm(){
    <p class="msg">PIN·소속·결재레벨은 구글 시트 ‘웹앱 계정’에서 바뀌어요.</p></fieldset>
   <fieldset><legend>결재 알림</legend><p class="msg" id="pst" style="margin:0 0 10px">확인 중…</p><div class="row"><button type="button" id="pn" class="grow">알림 켜기</button><button type="button" id="pt" hidden>시험 알림</button></div></fieldset>
   <button type="button" id="rl">지금 새로고침</button>
-  <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.18</p>
+  <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.18b</p>
   <button type="button" id="lo" style="color:var(--red)">로그아웃</button>
   <div class="act"><button type="button" id="cx" class="pri">닫기</button></div></div>`;
   $('#cx').onclick=close;pushUI();$('#rl').onclick=async()=>{close();await refresh()};
@@ -812,7 +835,7 @@ const postParent=n=>{if(EMBED)try{parent.postMessage({gwRoadbook:{pending:n,name
 (async()=>{
   const t=QS.get('tab');if(['trip','work','ord','ap','bd'].includes(t))tab=t;
   if(QS.get('sub')==='ot'){tab='work';wSub='ot'}else if(tab==='work')wSub='work';
-  if(EMBED)document.documentElement.classList.add('embed');
+  if(EMBED){document.documentElement.classList.add('embed');try{parent.addEventListener('scroll',fitOv,{passive:true});parent.addEventListener('resize',fitOv)}catch(e){}}
   const code=QS.get('sso');
   if(code){QS.delete('sso');history.replaceState(null,'',location.pathname+(QS.toString()?'?'+QS:'')+location.hash);
     try{const r=await rpc('api_sso',{p_code:code});

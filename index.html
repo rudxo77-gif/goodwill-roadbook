@@ -165,12 +165,23 @@ main{max-width:760px;margin:0 auto;padding:16px 16px calc(176px + env(safe-area-
 .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);color:#fff;border-radius:999px;font-size:11px;min-width:18px;height:18px;line-height:18px;padding:0 5px}
 
 /* 아래에서 올라오는 시트와 입력 */
-.ov{position:fixed;inset:0;background:var(--scrim);display:none;z-index:20}
+.ov{position:fixed;left:0;right:0;top:var(--ovt,0px);bottom:var(--ovb,0px);background:var(--scrim);display:none;z-index:20}
 .ov.on{display:block}
 .sheet{position:absolute;left:0;right:0;bottom:0;top:max(24px,env(safe-area-inset-top));margin:0 auto;max-width:640px;background:var(--bg);border-radius:26px 26px 0 0;overflow:auto;padding:12px 16px 0;overscroll-behavior:contain}
 .ov.on .sheet{animation:sheetup .35s var(--ease)}
 @keyframes sheetup{from{transform:translateY(32px);opacity:.4}to{transform:none;opacity:1}}
 .sheet::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--grab);margin:0 auto 16px}
+@media (min-width:720px) and (hover:hover){
+.sheet{top:50%;bottom:auto;left:50%;right:auto;transform:translate(-50%,-50%);width:min(580px,calc(100% - 48px));max-height:calc(100% - 40px);border-radius:20px;padding:20px 24px 0;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+.sheet::before{display:none}
+.ov.on .sheet{animation:dlgin .2s var(--ease)}
+@keyframes dlgin{from{opacity:0;transform:translate(-50%,-47%)}to{opacity:1;transform:translate(-50%,-50%)}}
+.sheet h2{font-size:21px}.sheet .sub{margin-bottom:12px}
+.sheet .f{gap:14px}
+.sheet .f input,.sheet .f select,.sheet .f textarea{min-height:42px;font-size:16px;padding:8px 12px}
+.sheet .f fieldset{padding:12px;gap:10px}
+.sheet .act{padding:10px 0 14px}
+}
 .sheet h2{font-size:24px;font-weight:700;letter-spacing:-.015em;margin:0 0 2px}
 .sheet .sub{color:var(--label2);font-size:15px;margin:0 0 16px}
 .f{display:grid;gap:18px}
@@ -309,7 +320,7 @@ h2.sec{font-size:22px;font-weight:700;margin:6px 0 12px;letter-spacing:-.015em}
   <div class="err" id="lerr"></div>
   <button class="pri" type="submit">들어가기</button>
   <p style="font-size:13px">처음 PIN은 0914예요. PIN 변경은 담당자에게 요청해 주세요.</p>
-  <p style="font-size:12px;opacity:.6;text-align:center;margin-top:4px">굿윌 로드북 v2026.12.18</p>
+  <p style="font-size:12px;opacity:.6;text-align:center;margin-top:4px">굿윌 로드북 v2026.12.18b</p>
 </form></div>
 <div class="toast" id="toast"></div><div class="busy" id="busy"><div id="busyT">저장 중…</div></div>
 <script>
@@ -317,7 +328,7 @@ window.__showErr=function(m){var d=document.getElementById('bootErr');if(!d){d=d
 window.onerror=function(m,src,l,c){if(!l||m==='Script error.'||(src&&src.indexOf(location.origin)!==0))return;window.__showErr(m+' (줄 '+l+':'+c+')')};
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;window.__showErr((r&&(r.stack||r.message))||String(r))});
 </script>
-<script src="app.js?v=2026.12.18b"></script>
+<script src="app.js?v=2026.12.18c"></script>
 <script>
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 </script>
