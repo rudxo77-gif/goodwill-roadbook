@@ -110,18 +110,34 @@ const HOL=new Set(['2026-01-01','2026-02-16','2026-02-17','2026-02-18','2026-03-
 const isHoliday=d=>{if(!d)return false;const w=new Date(d+'T00:00').getDay();return w===0||w===6||HOL.has(d)};
 const mins=(a,b)=>{if(!a||!b)return 0;const[h1,m1]=a.split(':').map(Number),[h2,m2]=b.split(':').map(Number);return Math.max(0,h2*60+m2-h1*60-m1)};
 const hm=m=>m?`${Math.floor(m/60)?Math.floor(m/60)+'시간':''}${m%60?(Math.floor(m/60)?' ':'')+m%60+'분':''}`:'0분';
-function otSegs(d,t1,t2){if(!d||!t1)return[];t2=t2||t1;if(t2<t1)return[];
-  if(isHoliday(d))return t2>t1?[[t1,t2]]:[];
-  const s=[];if(t1<OT_AM)s.push([t1,t2<OT_AM?t2:OT_AM]);if(t2>OT_PM)s.push([t1>OT_PM?t1:OT_PM,t2]);return s.filter(([a,b])=>b>a)}
+/* 초과근무 시간 규칙 (급여 정산용)
+   근무 전: 시작을 30분 단위로 올림 ~ 09:00 (예: 08:04 → 08:30~09:00, 운행이 9시 전에 끝나도 9시까지)
+   근무 후: 18:00 ~ 끝을 10분 단위로 내림 (예: 18:46 → 18:00~18:40), 30분 미만이면 초과근무 아님
+   휴일: 시작 30분 단위 올림 ~ 끝 10분 단위 내림, 30분 미만이면 아님
+   반환: [[시작,끝,종류('am'|'pm'|'hol')], …] */
+const OT_MINLEN=30;
+const tmin=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+(m||0)},tstr=m=>pad2(Math.floor(m/60))+':'+pad2(m%60);
+const up=(m,u)=>Math.ceil(m/u)*u,dn=(m,u)=>Math.floor(m/u)*u;
+function otSegs(d,t1,t2){if(!d||!t1||!t2)return[];const a=tmin(t1),b=tmin(t2);if(b<=a)return[];
+  const out=[],add=(s,e,k)=>{if(e-s>=OT_MINLEN)out.push([tstr(s),tstr(e),k])};
+  if(isHoliday(d)){add(up(a,30),dn(b,10),'hol');return out}
+  const AM=tmin(OT_AM),PM=tmin(OT_PM);
+  if(a<AM)add(up(a,30),AM,'am');
+  if(b>PM)add(PM,dn(b,10),'pm');
+  return out}
 const otMin=o=>Math.max(0,mins(o.c1||o.t1,o.c2||o.t2)-(+o.brk||0));
-const otTeam=o=>o.team||staff(o.who).d;
+const OT_TEAMS=['재활행정팀','영업팀','기증전략팀','물류팀'];
+const teamN=t=>!t||t==='총괄'?'재활행정팀':/영업|오금/.test(t)?'영업팀':t;
+const otTeam=o=>o.team||teamN(staff(o.who).d);
+const segOf=o=>o.seg==null?(o.t1<OT_AM&&!isHoliday(o.d)?'am':isHoliday(o.d)?'hol':'pm'):o.seg===0||o.seg==='0'?(o.t1<OT_AM?'am':'pm'):o.seg===1||o.seg==='1'?'pm':o.seg;
+const otCum=o=>D.ots.filter(x=>x.who===o.who&&(x.d||'').slice(0,7)===(o.d||'').slice(0,7)&&(x.d<o.d||(x.d===o.d&&(x.t1+x.id)<=(o.t1+o.id)))).reduce((s,x)=>s+otMin(x),0);
 const otdOf=(team,d)=>D.otms.find(m=>m.id===d+'_'+team);
 const anySigned=m=>!!m&&Object.values(m.sig||{}).some(signed);
 const otLocked=o=>anySigned(otdOf(otTeam(o),o.d));
-function linkedOts(names,t,olds){const segs=otSegs(t.d,t.t1,t.t2),out=[];
-  names.filter((n,i,a)=>n&&a.indexOf(n)===i&&D.accounts.some(x=>x.n===n)).forEach(n=>segs.forEach((sg,i)=>{
-    const old=olds.find(x=>x.who===n&&(+x.seg||0)===i);
-    out.push(Object.assign({},old||{id:uid(),work:`${t.dest} ${t.purp} (차량운행)`.trim()},{who:n,team:staff(n).d,d:t.d,t1:sg[0],t2:sg[1],cls:isHoliday(t.d)?'휴일':'평일',trip:t.id,auto:true,seg:i}))}));
+function linkedOts(names,t,olds,want){const out=[];
+  names.filter((n,i,a)=>n&&a.indexOf(n)===i&&D.accounts.some(x=>x.n===n)).forEach(n=>want.forEach(w=>{
+    const old=olds.find(x=>x.who===n&&segOf(x)===w.seg);
+    out.push(Object.assign({},old||{id:uid()},{who:n,team:teamN(staff(n).d),d:t.d,t1:w.t1,t2:w.t2,cls:isHoliday(t.d)?'휴일':'평일',work:w.work,trip:t.id,auto:true,seg:w.seg}))}));
   return out}
 function wsSeg(){if(typeof EMBED!=='undefined'&&EMBED)return '';const b=(k,l)=>`<button type="button" data-ws="${k}" aria-pressed="${wSub===k}" style="flex:1;min-height:40px;border-radius:10px;border:0;font-weight:600;${wSub===k?'background:var(--cell,#fff);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)':'background:transparent;color:var(--mute)'}">${l}</button>`;
   return `<div style="display:flex;gap:4px;padding:3px;margin:0 0 12px;border-radius:12px;background:rgba(118,118,128,.14)">${b('work','근무상황부')}${b('ot','초과근무')}</div>`}
@@ -136,18 +152,18 @@ function rOt(){
   const dayCard=k=>{const [d,tm]=[k.slice(0,10),k.slice(11)];const L=all.filter(o=>o.d===d&&otTeam(o)===tm).sort((a,b)=>(a.t1+a.who).localeCompare(b.t1+b.who));const M=otdOf(tm,d);
     const done=M&&slotsOf('m').every(s=>signed(M.sig[s]));
     return `<div class="card"><div><div class="t2">${md(d)}(${wd(d)}) · ${esc(tm)} · ${isHoliday(d)?'휴일':'평일'} · ${done?'<b style="color:var(--ok)">결재 완료</b>':anySigned(M)?'결재 진행 중 · 잠김':'결재 대기'}</div>
-    ${L.filter(o=>!otWho||o.who===otWho).map(o=>`<div class="nod" data-k="ot" data-id="${esc(o.id)}" role="button" tabindex="0" style="padding:8px 0;border-top:1px solid var(--line)"><div class="t1">${esc(o.who)} · ${esc(o.t1)}–${esc(o.t2)} <span class="tag g">${hm(otMin(o))}</span>${o.c1||o.c2?` <span class="t2">변경 ${esc(o.c1||o.t1)}–${esc(o.c2||o.t2)}</span>`:''}</div><div class="t2">${esc(o.work||'')}${o.due?` · 처리시한 ${md(o.due)}`:''}</div><div class="tags">${o.trip?'<span class="tag">차량운행</span>':''}${o.trip&&D.works.some(w=>w.trip===o.trip&&w.who===o.who)?'<span class="tag">근무상황부</span>':''}</div></div>`).join('')}
+    ${L.filter(o=>!otWho||o.who===otWho).map(o=>`<div class="nod" data-k="ot" data-id="${esc(o.id)}" role="button" tabindex="0" style="padding:8px 0;border-top:1px solid var(--line)"><div class="t1">${esc(o.who)} · ${esc(o.t1)}–${esc(o.t2)} <span class="tag g">${hm(otMin(o))}</span> <span class="t2">이달 누적 ${hm(otCum(o))}</span>${o.c1||o.c2?` <span class="t2">변경 ${esc(o.c1||o.t1)}–${esc(o.c2||o.t2)}</span>`:''}</div><div class="t2">${esc(o.work||'')}${o.due?` · 처리시한 ${md(o.due)}`:''}</div><div class="tags">${o.trip?'<span class="tag">차량운행</span>':''}${o.trip&&D.works.some(w=>w.trip===o.trip&&w.who===o.who)?'<span class="tag">근무상황부</span>':''}</div></div>`).join('')}
     ${M?sigBoxes(M,'m'):''}<div class="row" style="margin:10px 0 0"><button class="grow" data-otpd="${esc(k)}">${isPC()?'이 날 인쇄':'이 날 미리보기'}</button></div></div></div>`};
   view.innerHTML=wsSeg()+`<div class="row"><select id="ow" class="grow" aria-label="직원"><option value="">전체 직원</option>${D.accounts.map(s=>`<option ${s.n===otWho?'selected':''}>${esc(s.n)}</option>`).join('')}</select><input type="month" id="oym" value="${esc(otYM)}" aria-label="월" style="max-width:170px"></div>
   <p class="msg" style="margin:0 0 12px">평일 ${OT_AM} 전이나 ${OT_PM} 후, 토·일·공휴일 근무가 초과근무예요. 명령서는 <b>날짜·팀마다</b> 만들어져 협조(인사) → 팀장 → 사무국장 → 원장 순으로 결재해요. 운행일지에서 <b>초과근무명령서 작성</b>을 체크하면 운전자·동승자 것이 자동으로 들어와요.</p>
-  ${teams.length?`<div class="row" style="flex-wrap:wrap">${teams.map(tm=>`<button class="grow" data-otpm="${esc(tm)}">${esc(tm)} ${+m}월 전체 ${isPC()?'인쇄':'보기'}</button>`).join('')}${teams.length>1?`<button class="grow pri" data-otpm="*">${+m}월 모든 팀 ${isPC()?'인쇄':'보기'}</button>`:''}</div>`:''}
+  <div class="row" style="flex-wrap:wrap">${OT_TEAMS.map(tm=>{const n=all.filter(o=>teamN(otTeam(o))===tm).length;return `<button class="grow" data-otpm="${esc(tm)}" ${n?'':'disabled'}>${esc(tm)} ${+m}월 ${isPC()?'인쇄':'보기'} (${n})</button>`}).join('')}<button class="grow pri" data-otpm="*" ${all.length?'':'disabled'}>${+m}월 모든 팀 ${isPC()?'인쇄':'보기'}</button></div>
   <h2 class="sec">${y}년 ${+m}월 초과근무명령서 ${keys.length}장 · ${rows.length}건 · ${hm(rows.reduce((s,o)=>s+otMin(o),0))}</h2>
   <div class="list">${keys.length?keys.map(dayCard).join(''):'<p class="empty">기록이 없어요. 아래 + 초과근무로 적어 주세요.</p>'}</div>`;
   wsWire();
   $('#ow').onchange=e=>{otWho=e.target.value;render()};$('#oym').onchange=e=>{if(e.target.value){otYM=e.target.value;render()}};
   view.querySelectorAll('[data-otpd]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.otpd;printOt([[k.slice(0,10),k.slice(11)]])});
   view.querySelectorAll('[data-otpm]').forEach(b=>b.onclick=e=>{e.stopPropagation();const tm=b.dataset.otpm;
-    const ks=[...new Set(all.filter(o=>tm==='*'||otTeam(o)===tm).map(o=>o.d+'_'+otTeam(o)))].sort();printOt(ks.map(k=>[k.slice(0,10),k.slice(11)]))});
+    const ks=[...new Set(all.filter(o=>tm==='*'||teamN(otTeam(o))===tm).map(o=>o.d+'_'+otTeam(o)))].sort();printOt(ks.map(k=>[k.slice(0,10),k.slice(11)]))});
 }
 
 function otForm(id){
@@ -169,16 +185,17 @@ function otForm(id){
   const upd=()=>{const d=f.d.value,a=f.t1.value,b=f.t2.value,h=$('#oth');
     if(!d||!a||!b){h.className='msg';h.textContent='';return false}
     if(b<=a){h.className='msg bad';h.textContent='종료가 시작보다 늦어야 해요.';return false}
-    if(isHoliday(d)){h.className='msg ok';h.textContent=`휴일 근무 · ${hm(mins(a,b))}`;return true}
-    const sg=otSegs(d,a,b);if(!sg.length){h.className='msg bad';h.textContent=`평일은 ${OT_AM} 전이나 ${OT_PM} 후만 초과근무예요.`;return false}
+    if(isHoliday(d)){const hs=otSegs(d,a,b)[0];if(!hs){h.className='msg bad';h.textContent='휴일 근무는 30분 이상이어야 해요.';return false}h.className=hs[0]===a&&hs[1]===b?'msg ok':'msg warn';h.textContent=`휴일 근무 · ${hs[0]}~${hs[1]} (${hm(mins(hs[0],hs[1]))})${hs[0]===a&&hs[1]===b?'':'로 저장돼요 (시작 30분·끝 10분 단위)'}`;return true}
+    const sg=otSegs(d,a,b);if(!sg.length){h.className='msg bad';h.textContent=`평일은 ${OT_AM} 전(30분 단위)이나 ${OT_PM} 후(10분 단위) 30분 이상만 초과근무예요.`;return false}
     const t=sg.reduce((s,[x,y])=>s+mins(x,y),0);h.className=t===mins(a,b)?'msg ok':'msg warn';
-    h.textContent=t===mins(a,b)?`평일 초과근무 · ${hm(t)}`:`근무시간(${OT_AM}~${OT_PM})과 겹쳐요. ${sg.map(x=>x.join('~')).join(', ')} (${hm(t)})만 초과근무로 저장돼요.`;return true};
+    h.textContent=t===mins(a,b)?`평일 초과근무 · ${hm(t)}`:`규칙(근무 전 30분 단위·근무 후 10분 단위, 30분 이상)에 맞춰 ${sg.map(x=>x[0]+'~'+x[1]).join(', ')} (${hm(t)})로 저장돼요.`;return true};
   f.oninput=upd;upd();
   wire(()=>delRow('ot',o.id));
   f.onsubmit=async ev=>{ev.preventDefault();if(!upd()){toast('시간을 확인해 주세요');return}
     const who=val(f,'who');const r=Object.assign(o,{id:o.id||uid(),who,team:staff(who).d,d:val(f,'d'),t1:val(f,'t1'),t2:val(f,'t2'),cls:isHoliday(val(f,'d'))?'휴일':'평일',work:val(f,'work'),due:val(f,'due'),c1:val(f,'c1'),c2:val(f,'c2')});
     if(otLocked(r)){toast('그 날 초과근무명령서에 이미 결재 서명이 있어요');return}
-    const rows=[r];if(r.cls==='평일'){const sg=otSegs(r.d,r.t1,r.t2);if(sg.length){r.t1=sg[0][0];r.t2=sg[0][1];if(sg[1])rows.push(Object.assign({},r,{id:uid(),t1:sg[1][0],t2:sg[1][1],c1:'',c2:''}))}}
+    r.team=teamN(r.team);const rows=[r];{const sg=otSegs(r.d,r.t1,r.t2);if(sg.length){r.t1=sg[0][0];r.t2=sg[0][1];r.seg=sg[0][2];if(sg[1])rows.push(Object.assign({},r,{id:uid(),t1:sg[1][0],t2:sg[1][1],seg:sg[1][2],c1:'',c2:''}))}}
+    rows.forEach(x=>{if(x.c1&&x.c2){const c=otSegs(x.d,x.c1,x.c2)[0];if(c){x.c1=c[0];x.c2=c[1]}}});
     try{await saveRows(rows.map(x=>({kind:'ot',row:x})));otYM=r.d.slice(0,7);await load(true);close();render();toast('저장했어요. 그 날 명령서로 결재가 올라가요')}catch(er){toast(er.message)}};
 }
 
@@ -189,14 +206,14 @@ function printOt(list){
     const up=L.filter(o=>o.t1<OT_AM&&!isHoliday(d)),dn=L.filter(o=>!(o.t1<OT_AM&&!isHoliday(d)));
     for(let i=0;i<Math.max(1,Math.ceil(up.length/8),Math.ceil(dn.length/8));i++)pages.push({d,tm,up:up.slice(i*8,i*8+8),dn:dn.slice(i*8,i*8+8),M:otdOf(tm,d)})});
   const rowsHtml=(L,label)=>{const r=[...L];while(r.length<8)r.push(null);
-    return `<tr><th colspan="8" style="text-align:left;background:#f5f6fa">${label}</th></tr>`+r.map(o=>o?`<tr style="height:30px"><td class="c">${esc(o.who)}</td><td class="c">${esc(staff(o.who).p)}</td><td class="c">${esc(o.t1)}~${esc(o.t2)}</td><td>${esc(o.work||'')}${o.trip?' <span class="pgnote">[운행]</span>':''}</td><td class="c">${o.due?md(o.due):''}</td><td class="c">${o.c1||o.c2?esc(o.c1||o.t1)+'~'+esc(o.c2||o.t2):''}</td><td class="c">${hm(otMin(o))}${+o.brk?`<div class="pgnote">휴게 ${o.brk}분 제외</div>`:''}</td><td></td></tr>`:'<tr style="height:30px"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join('')};
+    return `<tr><th colspan="8" style="text-align:left;background:#f5f6fa">${label}</th></tr>`+r.map(o=>o?`<tr style="height:30px"><td class="c">${esc(o.who)}</td><td class="c">${esc(staff(o.who).p)}</td><td class="c">${esc(o.t1)}~${esc(o.t2)}</td><td>${esc(o.work||'')}${o.trip?' <span class="pgnote">[운행]</span>':''}</td><td class="c">${o.due?md(o.due):''}</td><td class="c">${o.c1||o.c2?esc(o.c1||o.t1)+'~'+esc(o.c2||o.t2):''}</td><td class="c">${hm(otMin(o))}${+o.brk?`<div class="pgnote">휴게 ${o.brk}분 제외</div>`:''}</td><td class="c">${hm(otCum(o))}</td></tr>`:'<tr style="height:30px"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join('')};
   const html=pages.map(p=>{const tot=[...p.up,...p.dn].reduce((s,o)=>s+otMin(o),0);const done=p.M&&slotsOf('m').every(s=>signed(p.M.sig[s]));
     return `<div class="pg"><h3 style="font-size:26px;letter-spacing:.12em">초과근무명령서</h3>
   <div style="display:flex;justify-content:flex-end;margin:0 0 12px;clear:both"><table class="appr" style="width:auto;margin:0;float:none"><tr><th rowspan="2" style="width:28px">결<br>재</th>${slotsOf('m').map(k=>`<th style="width:84px">${SLOT[k]}</th>`).join('')}</tr><tr style="height:64px">${slotsOf('m').map(k=>`<td class="c">${p.M?psig(p.M.sig[k]):''}</td>`).join('')}</tr></table></div>
   <p style="margin:0 0 8px;clear:both">일자 : <b>${p.d.slice(0,4)}년 ${+p.d.slice(5,7)}월 ${+p.d.slice(8,10)}일 (${wd(p.d)})</b> &nbsp;&nbsp; 부서 : <b>${esc(p.tm)}</b> &nbsp;&nbsp; 구분 : <b>${isHoliday(p.d)?'휴일':'평일'}</b><span style="float:right">${done?'결재 완료':'결재 전'}</span></p>
-  <table><thead><tr><th style="width:64px">성명</th><th style="width:52px">직급</th><th style="width:96px">명령 시간</th><th>해야 할 일</th><th style="width:56px">처리시한</th><th style="width:96px">변경된 시간</th><th style="width:62px">인정 시간</th><th style="width:62px">확인</th></tr></thead>
+  <table><thead><tr><th style="width:64px">성명</th><th style="width:52px">직급</th><th style="width:96px">명령 시간</th><th>해야 할 일</th><th style="width:56px">처리시한</th><th style="width:96px">변경된 시간</th><th style="width:62px">인정 시간</th><th style="width:70px">누적<br><small>(이달)</small></th></tr></thead>
   <tbody>${rowsHtml(p.up,'근무 전 (09:00 이전)')}${rowsHtml(p.dn,isHoliday(p.d)?'휴일 근무':'근무 후 (18:00 이후)')}</tbody></table>
-  <p class="pgnote" style="margin-top:8px">합계 ${p.up.length+p.dn.length}건 · ${hm(tot)} · 변경된 시간이 있으면 그 시간으로 인정 시간을 계산함</p></div>`}).join('');
+  <p class="pgnote" style="margin-top:8px">합계 ${p.up.length+p.dn.length}건 · ${hm(tot)} · 근무 전 30분 단위·근무 후 10분 단위(30분 이상) · 변경된 시간이 있으면 그 시간으로 계산 · 누적은 그 달 1일부터 이 명령서까지</p></div>`}).join('');
   const one=list.length===1;showPrint(one?`${list[0][1]} ${md(list[0][0])} 초과근무명령서`:`초과근무명령서 ${list.length}장`,html,false);
 }
 
@@ -421,7 +438,8 @@ function tripForm(id){
   <fieldset class="link"><legend>함께 작성</legend>
    <label><input type="checkbox" name="lw" ${t.work.length?'checked disabled':''}><span>근무상황부에 ‘출장’ 기록<small>운전자·동승자(직원) 각각${t.work.length?' · 연동됨, 고치면 함께 고쳐져요':''}</small></span></label>
    <label><input type="checkbox" name="lo" ${t.ord?'checked disabled':''}><span>출장명령서 작성<small>관용차량·주행거리 자동 입력${t.ord?' · 연동됨':''}</small></span></label>
-   <label><input type="checkbox" name="lt" ${t.ot.length?'checked disabled':''}><span>초과근무명령서 작성<small id="lth">${t.ot.length?'운전자·동승자(직원) 각각 · 연동됨, 고치면 함께 고쳐져요':'근무시간(09:00~18:00) 밖이나 휴일 운행일 때'}</small></span></label></fieldset>
+   <label><input type="checkbox" name="lt" ${t.ot.length?'checked':''}><span>초과근무명령서 작성<small id="lth"></small></span></label>
+   <div id="otbox" class="otbox" hidden style="margin:4px 0 2px 30px;padding:10px 12px;border-radius:12px;background:rgba(118,118,128,.1)"></div></fieldset>
   <fieldset><legend>작성자 서명</legend><div class="tsigw" id="tsigb"></div></fieldset>
   ${actions(e)}</form>`;
   const f=$('#F');if(!fixed&&e)f.veh.value=t.v;
@@ -445,10 +463,30 @@ function tripForm(id){
   f.addEventListener('input',e2=>{if(['odo','d','t1','veh'].includes(e2.target.name)){confirmed=false;$('#ok').textContent='저장';check()}const L=+f.fl.value,P=+f.fp.value;if(L&&P&&e2.target.name!=='ft')f.ft.value=Math.round(L*P)});
   f.addEventListener('change',e2=>{if(e2.target.name==='veh')check()});
   check();
-  const otHint=()=>{if(t.ot.length)return;const sg=otSegs(f.d.value,f.t1.value,f.t2.value),h=$('#lth');
-    if(sg.length){h.innerHTML=`<b style="color:var(--accent,#007aff)">${isHoliday(f.d.value)?'휴일':'근무시간 밖'} 운행이에요 (${sg.map(x=>x.join('~')).join(', ')}).</b> 초과근무명령서로 넣으려면 체크해 주세요. 운전자·동승자(직원) 각각 기록돼요`}
-    else{if(!f.lt.dataset.touched)f.lt.checked=false;h.textContent='근무시간(09:00~18:00) 밖이나 휴일 운행일 때 체크'}};
-  f.lt.addEventListener('change',()=>{f.lt.dataset.touched=1});['d','t1','t2'].forEach(n=>f[n].addEventListener('input',otHint));otHint();
+  /* 초과근무 패널: 규칙대로 계산한 시간을 보여 주고, 체크하면 시간·할 일을 고칠 수 있음. 연동된 것은 체크를 풀면 지워짐 */
+  const SEGN={am:'근무 전',pm:'근무 후',hol:'휴일'};
+  const otOlds=()=>t.ot.map(i=>D.ots.find(x=>x.id===i)).filter(Boolean);
+  let otRows={};{const o0=otOlds();o0.forEach(o=>{const k=segOf(o);if(!otRows[k])otRows[k]={seg:k,t1:o.t1,t2:o.t2,work:o.work||'',on:true,fix:true}})}
+  const otPeople=()=>[f.drv.value,...pax].filter((n,i,a)=>n&&a.indexOf(n)===i&&D.accounts.some(x=>x.n===n));
+  const otDraw=()=>{const sg=otSegs(f.d.value,f.t1.value,f.t2.value),h=$('#lth'),box=$('#otbox');
+    sg.forEach(([a,b,k])=>{const r=otRows[k];if(!r)otRows[k]={seg:k,t1:a,t2:b,work:`${f.dest.value} ${f.purp.value} (차량운행)`.trim(),on:true};else if(!r.fix){r.t1=a;r.t2=b}});
+    Object.keys(otRows).forEach(k=>{if(!sg.some(x=>x[2]===k)&&!otRows[k].fix)delete otRows[k]});
+    const keys=['am','pm','hol'].filter(k=>otRows[k]);
+    if(t.ot.length)h.textContent=f.lt.checked?'연동됨 · 시간을 고치면 명령서도 함께 고쳐지고, 체크를 풀고 저장하면 지워져요':'체크를 풀었어요. 저장하면 연결된 초과근무명령서가 지워져요';
+    else if(sg.length)h.innerHTML=`<b style="color:var(--accent,#007aff)">${isHoliday(f.d.value)?'휴일':'근무시간 밖'} 운행이에요.</b> 초과근무명령서로 넣으려면 체크해 주세요`;
+    else h.textContent='근무시간(09:00~18:00) 밖 30분 이상이거나 휴일 운행일 때 체크 (근무 전 30분 단위, 근무 후 10분 단위)';
+    box.hidden=!f.lt.checked||!keys.length;
+    if(!box.hidden)box.innerHTML=keys.map(k=>{const r=otRows[k];return `<div style="margin-bottom:8px"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-ots="${k}" ${r.on?'checked':''}> ${SEGN[k]} 초과근무</label>
+      <div class="two"><label>시작<input type="time" data-ott1="${k}" value="${esc(r.t1)}" step="600" ${r.on?'':'disabled'}></label><label>끝<input type="time" data-ott2="${k}" value="${esc(r.t2)}" step="600" ${r.on?'':'disabled'}></label></div>
+      <div class="t2" data-otm="${k}">${r.on?'인정 '+hm(mins(r.t1,r.t2)):'넣지 않음'}</div></div>`}).join('')+`<label>해야 할 일<input data-otw value="${esc((otRows[keys[0]]||{}).work||'')}" maxlength="80"></label><div class="t2">대상: ${esc(otPeople().join(', ')||'운전자를 먼저 골라 주세요')} (각각 기록)</div>`;
+    box.querySelectorAll('[data-ots]').forEach(c=>c.onchange=()=>{otRows[c.dataset.ots].on=c.checked;otRows[c.dataset.ots].fix=true;otDraw()});
+    box.querySelectorAll('[data-ott1],[data-ott2]').forEach(i=>i.onchange=()=>{const k=i.dataset.ott1||i.dataset.ott2;otRows[k][i.dataset.ott1?'t1':'t2']=i.value;otRows[k].fix=true;const m=box.querySelector(`[data-otm="${k}"]`);if(m)m.textContent='인정 '+hm(mins(otRows[k].t1,otRows[k].t2))});
+    const w=box.querySelector('[data-otw]');if(w)w.oninput=()=>keys.forEach(k=>otRows[k].work=w.value)};
+  f.lt.addEventListener('change',otDraw);['d','t1','t2'].forEach(n=>f[n].addEventListener('input',otDraw));otDraw();
+  const otWant=()=>{if(!f.lt.checked)return [];const out=[];for(const k of ['am','pm','hol']){const r=otRows[k];if(!r||!r.on)continue;
+      const sg=otSegs(f.d.value,r.t1,r.t2).find(x=>x[2]===k)||otSegs(f.d.value,r.t1,r.t2)[0];
+      if(!sg)throw new Error(`${SEGN[k]} 초과근무 시간이 규칙에 맞지 않아요 (근무 전 30분 단위·근무 후 10분 단위, 30분 이상)`);
+      out.push({seg:k,t1:sg[0],t2:sg[1],work:r.work})}return out};
   const drop=u=>{if(u&&GS)gs('deletePhoto',TOKEN,u).catch(()=>{})};
   const phView=img=>{const b=$('#phv');
     if(!img&&!safeUrl(photoUrl)){b.innerHTML='';return}
@@ -492,10 +530,11 @@ function tripForm(id){
     if(f.lo.checked&&!r.ord){o={id:uid(),who:r.drv,comp:r.pax.filter(n=>names().includes(n)),cat:'기증/물류',d1:r.d,t1:r.t1,d2:r.d,t2:r.t2,dest:r.dest,purp:r.purp,tr:'관용차량',v:r.v,cost:{car:{q:r.dist,u:'',a:''}},acct:'',work:[],trip:r.id};r.ord=o.id}
     const base={d1:r.d,t1:r.t1,d2:r.d,t2:r.t2||r.t1,why:r.dest+' '+r.purp,trip:r.id,ord:r.ord};
     let ws=[];if((f.lw.checked&&!r.work.length)||r.work.length){ws=linkedWorks([r.drv,...r.pax],base,r.work);r.work=ws.map(w=>w.id);if(o)o.work=[...r.work]}
-    let os=[],otSkip=false;if((f.lt.checked&&!r.ot.length)||r.ot.length){const olds=r.ot.map(i=>D.ots.find(x=>x.id===i)).filter(Boolean);
-      if(olds.some(otLocked)){otSkip=true}else{os=linkedOts([r.drv,...r.pax],r,olds);r.ot=os.map(x=>x.id)}}
+    let os=[],otSkip=false,otDel=[];{const olds=r.ot.map(i=>D.ots.find(x=>x.id===i)).filter(Boolean);
+      if(olds.some(otLocked)){otSkip=true}else{let want;try{want=otWant()}catch(er){toast(er.message);return}
+        os=linkedOts([r.drv,...r.pax],r,olds,want);otDel=olds.filter(o=>!os.some(x=>x.id===o.id)).map(o=>o.id);r.ot=os.map(x=>x.id)}}
     items.push({kind:'trip',row:r});ws.forEach(w=>items.push({kind:'work',row:w}));if(o)items.push({kind:'order',row:o});os.forEach(x=>items.push({kind:'ot',row:x}));
-    try{await saveRows(items);addToLists(r.dest,r.purp,r.pax);if(fV&&r.v!==fV)fV=r.v;close();render();if(os.length)load(true);toast(otSkip?'저장했어요. 초과근무는 이미 결재 서명이 있어 고치지 않았어요':os.length?'저장했어요. 초과근무명령서도 결재로 올라가요':'저장했어요')}catch(er){toast(er.message)}};
+    try{await saveRows(items);for(const id of otDel)await delRow('ot',id);addToLists(r.dest,r.purp,r.pax);if(fV&&r.v!==fV)fV=r.v;close();render();if(os.length||otDel.length)load(true);toast(otSkip?'저장했어요. 초과근무는 이미 결재 서명이 있어 고치지 않았어요':os.length?'저장했어요. 초과근무명령서도 결재로 올라가요':'저장했어요')}catch(er){toast(er.message)}};
 }
 
 function workForm(id){
@@ -602,7 +641,7 @@ function setForm(){
    <p class="msg">PIN·소속·결재레벨은 구글 시트 ‘웹앱 계정’에서 바뀌어요.</p></fieldset>
   <fieldset><legend>결재 알림</legend><p class="msg" id="pst" style="margin:0 0 10px">확인 중…</p><div class="row"><button type="button" id="pn" class="grow">알림 켜기</button><button type="button" id="pt" hidden>시험 알림</button></div></fieldset>
   <button type="button" id="rl">지금 새로고침</button>
-  <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.17</p>
+  <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.18</p>
   <button type="button" id="lo" style="color:var(--red)">로그아웃</button>
   <div class="act"><button type="button" id="cx" class="pri">닫기</button></div></div>`;
   $('#cx').onclick=close;pushUI();$('#rl').onclick=async()=>{close();await refresh()};
