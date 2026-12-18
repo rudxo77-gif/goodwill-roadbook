@@ -133,6 +133,10 @@ main{max-width:760px;margin:0 auto;padding:16px 16px calc(176px + env(safe-area-
 .card:active{transform:none;background:var(--fill)}
 @media (hover:hover){.card:hover{background:var(--fill)}}
 .card.nod{grid-template-columns:minmax(0,1fr)}
+.otr{position:relative;padding:10px 64px 10px 8px;margin:0 -8px;border-top:1px solid var(--line);border-radius:10px;cursor:pointer}
+.otr .otx{position:absolute;right:8px;top:12px;font-size:14px;font-weight:600;color:var(--accent-text,var(--blue))}
+@media (hover:hover){.otr:hover{background:var(--fill)}.card.otc:hover{background:var(--cell)}}
+.card.otc{cursor:default;grid-template-columns:minmax(0,1fr)}
 .card .row{margin-bottom:0}
 .card .row button,.card .row a{background:var(--fill);color:var(--label)}
 .dt{display:grid;justify-items:center;width:48px;padding-top:2px}
@@ -241,7 +245,7 @@ main{max-width:760px;margin:0 auto;padding:16px 16px calc(176px + env(safe-area-
 .who span{font-size:13px;background:var(--cell);border-radius:999px;padding:5px 12px}
 .who b{color:var(--accent-text)}
 h2.sec{font-size:22px;font-weight:700;margin:6px 0 12px;letter-spacing:-.015em}
-.embed .nav{display:none}.embed .fab{bottom:calc(16px + env(safe-area-inset-bottom))}.embed body{padding-bottom:0}.embed #view{padding-bottom:90px}
+.embed .nav{display:none}.embed .fab{bottom:calc(16px + var(--ovb,0px) + env(safe-area-inset-bottom))}.embed body{padding-bottom:0}.embed #view{padding-bottom:90px}
 </style>
 </head>
 <body>
@@ -320,7 +324,7 @@ h2.sec{font-size:22px;font-weight:700;margin:6px 0 12px;letter-spacing:-.015em}
   <div class="err" id="lerr"></div>
   <button class="pri" type="submit">들어가기</button>
   <p style="font-size:13px">처음 PIN은 0914예요. PIN 변경은 담당자에게 요청해 주세요.</p>
-  <p style="font-size:12px;opacity:.6;text-align:center;margin-top:4px">굿윌 로드북 v2026.12.18b</p>
+  <p style="font-size:12px;opacity:.6;text-align:center;margin-top:4px">굿윌 로드북 v2026.12.18c</p>
 </form></div>
 <div class="toast" id="toast"></div><div class="busy" id="busy"><div id="busyT">저장 중…</div></div>
 <script>
@@ -328,7 +332,7 @@ window.__showErr=function(m){var d=document.getElementById('bootErr');if(!d){d=d
 window.onerror=function(m,src,l,c){if(!l||m==='Script error.'||(src&&src.indexOf(location.origin)!==0))return;window.__showErr(m+' (줄 '+l+':'+c+')')};
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;window.__showErr((r&&(r.stack||r.message))||String(r))});
 </script>
-<script src="app.js?v=2026.12.18c"></script>
+<script src="app.js?v=2026.12.18d"></script>
 <script>
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 </script>

@@ -151,8 +151,8 @@ function rOt(){
   const teams=[...new Set(all.map(otTeam))].filter(Boolean).sort();
   const dayCard=k=>{const [d,tm]=[k.slice(0,10),k.slice(11)];const L=all.filter(o=>o.d===d&&otTeam(o)===tm).sort((a,b)=>(a.t1+a.who).localeCompare(b.t1+b.who));const M=otdOf(tm,d);
     const done=M&&slotsOf('m').every(s=>signed(M.sig[s]));
-    return `<div class="card"><div><div class="t2">${md(d)}(${wd(d)}) · ${esc(tm)} · ${isHoliday(d)?'휴일':'평일'} · ${done?'<b style="color:var(--ok)">결재 완료</b>':anySigned(M)?'결재 진행 중 · 잠김':'결재 대기'}</div>
-    ${L.filter(o=>!otWho||o.who===otWho).map(o=>`<div class="nod" data-k="ot" data-id="${esc(o.id)}" role="button" tabindex="0" style="padding:8px 0;border-top:1px solid var(--line)"><div class="t1">${esc(o.who)} · ${esc(o.t1)}–${esc(o.t2)} <span class="tag g">${hm(otMin(o))}</span> <span class="t2">이달 누적 ${hm(otCum(o))}</span>${o.c1||o.c2?` <span class="t2">변경 ${esc(o.c1||o.t1)}–${esc(o.c2||o.t2)}</span>`:''}</div><div class="t2">${esc(o.work||'')}${o.due?` · 처리시한 ${md(o.due)}`:''}</div><div class="tags">${o.trip?'<span class="tag">차량운행</span>':''}${o.trip&&D.works.some(w=>w.trip===o.trip&&w.who===o.who)?'<span class="tag">근무상황부</span>':''}</div></div>`).join('')}
+    return `<div class="card otc" data-otone="${L.length===1?esc(L[0].id):''}"><div><div class="t2">${md(d)}(${wd(d)}) · ${esc(tm)} · ${isHoliday(d)?'휴일':'평일'} · ${done?'<b style="color:var(--ok)">결재 완료</b>':anySigned(M)?'결재 진행 중':'결재 대기'}</div>
+    ${L.filter(o=>!otWho||o.who===otWho).map(o=>`<div class="nod otr" data-k="ot" data-id="${esc(o.id)}" role="button" tabindex="0" title="눌러서 수정"><span class="otx">수정 ›</span><div class="t1">${esc(o.who)} · ${esc(o.t1)}–${esc(o.t2)} <span class="tag g">${hm(otMin(o))}</span> <span class="t2">이달 누적 ${hm(otCum(o))}</span>${o.c1||o.c2?` <span class="t2">변경 ${esc(o.c1||o.t1)}–${esc(o.c2||o.t2)}</span>`:''}</div><div class="t2">${esc(o.work||'')}${o.due?` · 처리시한 ${md(o.due)}`:''}</div><div class="tags">${o.trip?'<span class="tag">차량운행</span>':''}${o.trip&&D.works.some(w=>w.trip===o.trip&&w.who===o.who)?'<span class="tag">근무상황부</span>':''}</div></div>`).join('')}
     ${M?sigBoxes(M,'m'):''}<div class="row" style="margin:10px 0 0">${anySigned(M)?`<button data-otmx="${esc(M.id)}" style="color:var(--red)">결재 수정</button>`:''}<button class="grow" data-otpd="${esc(k)}">${isPC()?'이 날 인쇄':'이 날 미리보기'}</button></div></div></div>`};
   view.innerHTML=wsSeg()+`<div class="row"><select id="ow" class="grow" aria-label="직원"><option value="">전체 직원</option>${D.accounts.map(s=>`<option ${s.n===otWho?'selected':''}>${esc(s.n)}</option>`).join('')}</select><input type="month" id="oym" value="${esc(otYM)}" aria-label="월" style="max-width:170px"></div>
   <p class="msg" style="margin:0 0 12px">평일 ${OT_AM} 전이나 ${OT_PM} 후, 토·일·공휴일 근무가 초과근무예요. 명령서는 <b>날짜·팀마다</b> 만들어져 협조(인사) → 팀장 → 사무국장 → 원장 순으로 결재해요. 운행일지에서 <b>초과근무명령서 작성</b>을 체크하면 운전자·동승자 것이 자동으로 들어와요.</p>
@@ -161,6 +161,7 @@ function rOt(){
   <div class="list">${keys.length?keys.map(dayCard).join(''):'<p class="empty">기록이 없어요. 아래 + 초과근무로 적어 주세요.</p>'}</div>`;
   wsWire();
   $('#ow').onchange=e=>{otWho=e.target.value;render()};$('#oym').onchange=e=>{if(e.target.value){otYM=e.target.value;render()}};
+  view.querySelectorAll('.otc').forEach(c=>c.onclick=e=>{if(e.target.closest('button,a,[data-k],.sigs'))return;if(c.dataset.otone)openForm('ot',c.dataset.otone)});
   view.querySelectorAll('[data-otmx]').forEach(b=>b.onclick=e=>{e.stopPropagation();otmForm(b.dataset.otmx)});
   view.querySelectorAll('[data-otpd]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.otpd;printOt([[k.slice(0,10),k.slice(11)]])});
   view.querySelectorAll('[data-otpm]').forEach(b=>b.onclick=e=>{e.stopPropagation();const tm=b.dataset.otpm;
@@ -664,7 +665,7 @@ function setForm(){
    <p class="msg">PIN·소속·결재레벨은 구글 시트 ‘웹앱 계정’에서 바뀌어요.</p></fieldset>
   <fieldset><legend>결재 알림</legend><p class="msg" id="pst" style="margin:0 0 10px">확인 중…</p><div class="row"><button type="button" id="pn" class="grow">알림 켜기</button><button type="button" id="pt" hidden>시험 알림</button></div></fieldset>
   <button type="button" id="rl">지금 새로고침</button>
-  <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.18b</p>
+  <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.18c</p>
   <button type="button" id="lo" style="color:var(--red)">로그아웃</button>
   <div class="act"><button type="button" id="cx" class="pri">닫기</button></div></div>`;
   $('#cx').onclick=close;pushUI();$('#rl').onclick=async()=>{close();await refresh()};
@@ -835,7 +836,7 @@ const postParent=n=>{if(EMBED)try{parent.postMessage({gwRoadbook:{pending:n,name
 (async()=>{
   const t=QS.get('tab');if(['trip','work','ord','ap','bd'].includes(t))tab=t;
   if(QS.get('sub')==='ot'){tab='work';wSub='ot'}else if(tab==='work')wSub='work';
-  if(EMBED){document.documentElement.classList.add('embed');try{parent.addEventListener('scroll',fitOv,{passive:true});parent.addEventListener('resize',fitOv)}catch(e){}}
+  if(EMBED){document.documentElement.classList.add('embed');try{parent.addEventListener('scroll',fitOv,{passive:true});parent.addEventListener('resize',fitOv);addEventListener('resize',fitOv);fitOv();setTimeout(fitOv,800)}catch(e){}}
   const code=QS.get('sso');
   if(code){QS.delete('sso');history.replaceState(null,'',location.pathname+(QS.toString()?'?'+QS:'')+location.hash);
     try{const r=await rpc('api_sso',{p_code:code});
