@@ -119,7 +119,7 @@ const hm=m=>m?`${Math.floor(m/60)?Math.floor(m/60)+'시간':''}${m%60?(Math.floo
 /* 초과근무 시간 규칙 (급여 정산용)
    기준은 그 직원의 그 날 출근·퇴근 시각(whOf). 아래는 09:00~18:00 직원의 예
    근무 전: 시작을 30분 단위로 올림 ~ 출근 시각 (예: 08:04 → 08:30~09:00, 운행이 9시 전에 끝나도 9시까지)
-   근무 후: 퇴근 시각 ~ 끝을 10분 단위로 내림 (예: 18:46 → 18:00~18:40), 30분 미만이면 초과근무 아님
+   근무 후: 적은 시작 시각 그대로(퇴근 전에 시작했으면 퇴근 시각) ~ 끝을 10분 단위로 내림 (예: 17:00~18:46 → 18:00~18:40, 19:00~20:46 → 19:00~20:40), 30분 미만이면 초과근무 아님
    휴일: 시작 30분 단위 올림 ~ 끝 10분 단위 내림, 30분 미만이면 아님
    반환: [[시작,끝,종류('am'|'pm'|'hol')], …] */
 const OT_MINLEN=30;
@@ -130,7 +130,7 @@ function otSegs(d,t1,t2,who){if(!d||!t1||!t2)return[];const a=tmin(t1),b=tmin(t2
   if(isHoliday(d)){add(up(a,30),dn(b,10),'hol');return out}
   const w=whOf(who,d),AM=tmin(w.a),PM=tmin(w.b);
   if(a<AM)add(up(a,30),AM,'am');
-  if(b>PM)add(PM,dn(b,10),'pm');
+  if(b>PM)add(Math.max(a,PM),dn(b,10),'pm');
   return out}
 const otMin=o=>Math.max(0,mins(o.c1||o.t1,o.c2||o.t2)-(+o.brk||0));
 const OT_TEAMS=['재활행정팀','영업팀','기증전략팀','물류팀'];
@@ -197,6 +197,7 @@ function otForm(id){
   <label>성명<select name="who" required>${staffOpt(o.who)}</select></label>
   <label>날짜<input type="date" name="d" value="${esc(o.d)}" required></label>
   <div class="two"><label>명령 시작<input type="time" name="t1" value="${esc(o.t1)}" required></label><label>명령 종료<input type="time" name="t2" value="${esc(o.t2)}" required></label></div>
+  <p class="msg" style="margin:0">저녁 휴게 등으로 늦게 시작했으면 <b>실제 시작 시각</b>으로 고쳐 주세요. 적은 시각부터 계산해요.</p>
   <div class="msg" id="oth"></div>
   <label>해야 할 일 (구체적으로)<input name="work" value="${esc(o.work)}" maxlength="80" required placeholder="예) 기증 물품 정리, 행사 준비"></label>
   <label>처리시한<input type="date" name="due" value="${esc(o.due)}"></label>
@@ -542,7 +543,7 @@ function tripForm(id){
     else h.textContent=`근무시간(${[...G.keys()].filter(g=>g!=='hol').join(', ')||'휴일'}) 밖 30분 이상이거나 휴일 운행일 때 체크 (근무 전 30분 단위, 근무 후 10분 단위)`;
     box.hidden=!f.lt.checked||!keys.length;
     if(!box.hidden)box.innerHTML=keys.map((k,i)=>{const r=otRows[k],g=k.split('|')[0],head=g!=='hol'&&(!i||keys[i-1].split('|')[0]!==g)?`<div class="t2" style="margin:2px 0 4px"><b>${esc(G.get(g).join(', ')||'운전자 미선택')}</b> · 근무시간 ${esc(g)}</div>`:'';return `${head}<div style="margin-bottom:8px"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-ots="${k}" ${r.on?'checked':''}> ${SEGN[r.seg]} 초과근무</label>
-      <div class="two"><label>시작<input type="time" data-ott1="${k}" value="${esc(r.t1)}" step="600" ${r.on?'':'disabled'}></label><label>끝<input type="time" data-ott2="${k}" value="${esc(r.t2)}" step="600" ${r.on?'':'disabled'}></label></div>
+      <div class="two"><label>시작<input type="time" data-ott1="${k}" value="${esc(r.t1)}" ${r.on?'':'disabled'}></label><label>끝<input type="time" data-ott2="${k}" value="${esc(r.t2)}" step="600" ${r.on?'':'disabled'}></label></div>
       <div class="t2" data-otm="${k}">${r.on?'인정 '+hm(mins(r.t1,r.t2)):'넣지 않음'}</div></div>`}).join('')+`<label>해야 할 일<input data-otw value="${esc((otRows[keys[0]]||{}).work||'')}" maxlength="80"></label><div class="t2">대상: ${esc(otPeople().join(', ')||'운전자를 먼저 골라 주세요')} (각각 기록)</div>`;
     box.querySelectorAll('[data-ots]').forEach(c=>c.onchange=()=>{otRows[c.dataset.ots].on=c.checked;otRows[c.dataset.ots].fix=true;otDraw()});
     box.querySelectorAll('[data-ott1],[data-ott2]').forEach(i=>i.onchange=()=>{const k=i.dataset.ott1||i.dataset.ott2;otRows[k][i.dataset.ott1?'t1':'t2']=i.value;otRows[k].fix=true;const m=box.querySelector(`[data-otm="${k}"]`);if(m)m.textContent='인정 '+hm(mins(otRows[k].t1,otRows[k].t2))});
