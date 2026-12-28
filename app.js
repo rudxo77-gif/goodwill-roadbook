@@ -428,6 +428,33 @@ function apShow(mine,key,k){
   apFit();const hl=b.querySelector('.hl');if(hl){const d=hl.getBoundingClientRect().bottom-box.getBoundingClientRect().bottom;if(d>-20)box.scrollTop=d+80}
   $('#apv0').disabled=i===0;$('#apv1').disabled=i===mine.length-1;
   $('#apv0').onclick=()=>apShow(mine,key,key(mine[i-1]));$('#apv1').onclick=()=>apShow(mine,key,key(mine[i+1]))}
+/* 아미고 '내 서명' 가져오기: 아미고(부모 iframe 또는 새 창을 연 창)에 물어보고, 없으면 이 기기에 저장된 지난 서명 */
+function askOfficeSig(){
+  return new Promise(resolve=>{
+    let done=false,timer=null,onMsg=null,name='';
+    const saved=()=>{try{const s=store.get('gw_mysig_'+name);return typeof s==='string'&&s.startsWith('data:image/png;base64,')?s:''}catch(_){return ''}};
+    const finish=v=>{if(done)return;done=true;if(timer)clearTimeout(timer);if(onMsg)try{removeEventListener('message',onMsg)}catch(_){}resolve(v||'')};
+    try{
+      name=D&&D.me&&D.me.name;
+      if(!name){finish('');return}
+      const target=EMBED?parent:window.opener;
+      if(!target||target===window){finish(saved());return}
+      const id=Date.now()+'-'+Math.random().toString(36).slice(2);
+      onMsg=e=>{
+        try{
+          if(e.origin!==location.origin||!e.data||!e.data.gwSig)return;
+          const g=e.data.gwSig;
+          if(g.id!==id||g.name!==name)return;
+          const png=typeof g.png==='string'&&g.png.startsWith('data:image/')?g.png:'';
+          finish(png||saved());
+        }catch(_){finish('')}
+      };
+      addEventListener('message',onMsg);
+      timer=setTimeout(()=>finish(saved()),1500);
+      target.postMessage({gwSigReq:{name,id}},location.origin);
+    }catch(_){finish(saved())}
+  });
+}
 function rAp(){
   const all=pending();const mine=all.filter(p=>p.o===D.me.name);
   const wide=WIDE.matches&&mine.length>0;document.documentElement.classList.toggle('apwide',wide);
@@ -438,7 +465,7 @@ function rAp(){
   ${mine.length?`<label class="row" style="font-size:15px;gap:10px"><input type="checkbox" id="all" style="width:22px;height:22px" ${apOnly?'':'checked'}>전체 선택${wide?'<span class="aph">줄을 누르면 서류가 보여요</span>':''}</label>
   <div class="list" id="apl">${mine.map(p=>{const r=p.r;return `<label class="ap" data-ap="${esc(key(p))}"${wide?' tabindex="0"':''}><input type="checkbox" value="${esc(key(p))}" ${!apOnly||apOnly===key(p)?'checked':''}><div><span class="tag">${p.k==='w'?'근무상황부':p.k==='r'?'월간보고서':p.k==='m'?'초과근무명령서':'출장명령서'}</span> <span class="tag g">${p.s==='cf'?'시간외 근무 확인':SLOT[p.s]+' 결재'}</span><div class="t1" style="margin-top:4px">${p.k==='m'?esc(r.team)+' · '+md(r.d)+'('+wd(r.d)+') 초과근무':esc(r.who)+' · '+(p.k==='w'?esc(r.kind):p.k==='r'?esc(r.ym)+' 차량운행 보고서':esc(r.dest))}</div><div class="t2">${p.k==='m'?`${D.ots.filter(o=>o.d===r.d&&otTeam(o)===r.team).map(o=>esc(o.who)+' '+esc(o.t1)+'~'+esc(o.t2)).join(', ')||(r.n||0)+'건'} · 총 ${hm(r.mins||0)} <button type="button" data-otp="${esc(r.id)}" style="min-height:32px;padding:0 10px;margin-left:6px">내용 보기</button>`:p.k==='r'?`운행 ${r.n||0}건 · ${won(r.km||0)}km`:`${md(r.d1)}(${wd(r.d1)}) ${esc(r.t1)}–${esc(r.t2)} · ${esc(p.k==='w'?r.why:r.purp)}`}</div></div></label>`}).join('')}</div>
   <div class="apg" style="height:16px"></div>
-  <div class="padbox"><div style="font-weight:700">여기에 직접 서명해 주세요</div><canvas id="pad" aria-label="서명 칸"></canvas><div class="btns"><button id="clr">지우기</button><button class="pri" id="sign" disabled>선택한 0건에 서명</button></div></div>`:'<p class="empty">서명할 건이 없어요.</p>'}</div>${wide?'<div class="apr"><div class="aprb"><b id="apt"></b><button type="button" id="apv0">◀ 이전</button><button type="button" id="apv1">다음 ▶</button></div><div class="aprv"><div id="apd"></div></div></div>':''}</div>`;
+  <div class="padbox"><div style="font-weight:700">여기에 직접 서명하거나, 「내 서명 불러오기」를 눌러 주세요</div><canvas id="pad" aria-label="서명 칸"></canvas><div class="btns"><button id="clr">지우기</button><button id="mysig" type="button">내 서명 불러오기</button><button class="pri" id="sign" disabled>선택한 0건에 서명</button></div></div>`:'<p class="empty">서명할 건이 없어요.</p>'}</div>${wide?'<div class="apr"><div class="aprb"><b id="apt"></b><button type="button" id="apv0">◀ 이전</button><button type="button" id="apv1">다음 ▶</button></div><div class="aprv"><div id="apd"></div></div></div>':''}</div>`;
   if(!mine.length)return;
   if(wide){const ap=$('#apl');
     /* 체크칸은 서명 선택, 나머지 자리는 서류 보기 */
@@ -451,8 +478,10 @@ function rAp(){
   view.querySelectorAll('[data-otp]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();const m=D.otms.find(x=>x.id===b.dataset.otp);if(m)printOt([[m.d,m.team]])});
   P.onchange=upd;$('#apl').onchange=upd;$('#all').onchange=e=>{view.querySelectorAll('#apl input').forEach(i=>i.checked=e.target.checked);upd()};
   $('#clr').onclick=()=>{P.clear();upd()};
-  btn.onclick=async()=>{const items=sel().map(v=>{const[k,id,s]=v.split('|');return{k,id,s}});busy(true,'서명 저장 중…');
-    try{const r=await rpc('api_sign',{p_token:TOKEN,p_items:items,p_png:P.png()});if(r.error)throw new Error(r.error);apOnly=null;await load(true);toast(`${r.signed}건 서명했어요`+(r.skipped?` (${r.skipped}건은 권한이 없어 건너뜀)`:''))}catch(e){toast(e.message)}finally{busy(false)}};
+  const mb=$('#mysig');
+  mb.onclick=async()=>{mb.disabled=true;try{const s=await askOfficeSig();if(s){await P.load(s);upd();toast('저장된 내 서명을 넣었어요. 확인하고 서명 버튼을 눌러 주세요')}else toast('저장된 서명이 없어요. 아미고 왼쪽 아래 「내 서명」에서 먼저 등록해 주세요')}catch(_){toast('내 서명을 불러오지 못했어요. 직접 서명해 주세요')}finally{mb.disabled=false}};
+  btn.onclick=async()=>{const items=sel().map(v=>{const[k,id,s]=v.split('|');return{k,id,s}});const png=P.png();busy(true,'서명 저장 중…');
+    try{const r=await rpc('api_sign',{p_token:TOKEN,p_items:items,p_png:png});if(r.error)throw new Error(r.error);try{store.set('gw_mysig_'+D.me.name,png)}catch(_){}apOnly=null;await load(true);toast(`${r.signed}건 서명했어요`+(r.skipped?` (${r.skipped}건은 권한이 없어 건너뜀)`:''))}catch(e){toast(e.message)}finally{busy(false)}};
   upd();
 }
 function sigPad(cv){const ctx=cv.getContext('2d');let on=false,dirty=false;const api={onchange:()=>{}};
@@ -463,6 +492,21 @@ function sigPad(cv){const ctx=cv.getContext('2d');let on=false,dirty=false;const
   cv.onpointerup=cv.onpointercancel=()=>{on=false};
   api.clear=()=>{ctx.clearRect(0,0,cv.width,cv.height);dirty=false};api.dirty=()=>dirty;
   api.png=()=>{const o=document.createElement('canvas');o.width=300;o.height=120;o.getContext('2d').drawImage(cv,0,0,300,120);return o.toDataURL('image/png')};
+  api.load=src=>new Promise((res,rej)=>{
+    if(!src){rej(new Error('서명 이미지가 없어요'));return}
+    const img=new Image();
+    img.onload=()=>{
+      if(!cv.width||!cv.height)fit();
+      const r=cv.getBoundingClientRect(),w=r.width,h=r.height;
+      if(!w||!h||!img.naturalWidth||!img.naturalHeight){rej(new Error('서명 이미지를 그릴 수 없어요'));return}
+      const pad=Math.min(w,h)*0.08,mw=Math.max(1,w-pad*2),mh=Math.max(1,h-pad*2);
+      const s=Math.min(mw/img.naturalWidth,mh/img.naturalHeight),dw=img.naturalWidth*s,dh=img.naturalHeight*s;
+      ctx.clearRect(0,0,w,h);ctx.drawImage(img,(w-dw)/2,(h-dh)/2,dw,dh);
+      dirty=true;api.onchange();res();
+    };
+    img.onerror=()=>rej(new Error('서명 이미지를 불러오지 못했어요'));
+    img.src=src;
+  });
   return api}
 
 /* ===== 입력 시트 ===== */
@@ -747,7 +791,7 @@ function setForm(){
    <p class="msg">PIN·소속·결재레벨은 구글 시트 ‘웹앱 계정’에서 바뀌어요.</p></fieldset>
   <fieldset><legend>결재 알림</legend><p class="msg" id="pst" style="margin:0 0 10px">확인 중…</p><div class="row"><button type="button" id="pn" class="grow">알림 켜기</button><button type="button" id="pt" hidden>시험 알림</button></div></fieldset>
   <button type="button" id="rl">지금 새로고침</button>
-  <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.28d</p>
+  <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.28e</p>
   <button type="button" id="lo" style="color:var(--red)">로그아웃</button>
   <div class="act"><button type="button" id="cx" class="pri">닫기</button></div></div>`;
   $('#cx').onclick=close;pushUI();$('#rl').onclick=async()=>{close();await refresh()};
@@ -870,8 +914,8 @@ function repForm(ym){
   let mySig='',rPad=null;
   const draw=()=>{const box=$('#rsigb');rPad=null;
     if(mySig){box.innerHTML=`<div class="simg"><img alt="담당자 서명" src="${mySig}"></div><div class="sbtns"><button type="button" id="rsigRe">다시 서명</button></div>`;$('#rsigRe').onclick=()=>{mySig='';draw()};return}
-    box.innerHTML=`<canvas id="rsig" aria-label="담당자 서명 칸"></canvas><div class="sbtns"><button type="button" id="rsigClr">지우기</button>${saved?'<button type="button" id="rsigUse">이전 서명 불러오기</button>':''}</div>`;
-    rPad=sigPad($('#rsig'));$('#rsigClr').onclick=()=>rPad&&rPad.clear();const ub=$('#rsigUse');if(ub)ub.onclick=()=>{mySig=saved;draw()}};
+    box.innerHTML=`<canvas id="rsig" aria-label="담당자 서명 칸"></canvas><div class="sbtns"><button type="button" id="rsigClr">지우기</button><button type="button" id="rsigMine">내 서명 불러오기</button>${saved?'<button type="button" id="rsigUse">이전 서명 불러오기</button>':''}</div>`;
+    rPad=sigPad($('#rsig'));$('#rsigClr').onclick=()=>rPad&&rPad.clear();const mb=$('#rsigMine');mb.onclick=async()=>{mb.disabled=true;try{const s=await askOfficeSig();if(s){mySig=s;draw()}else toast('저장된 서명이 없어요. 아미고 왼쪽 아래 「내 서명」에서 먼저 등록해 주세요')}finally{mb.disabled=false}};const ub=$('#rsigUse');if(ub)ub.onclick=()=>{mySig=saved;draw()}};
   draw();$('#cx').onclick=close;
   $('#F').onsubmit=async ev=>{ev.preventDefault();
     const png=rPad&&rPad.dirty()?rPad.png():mySig;if(!png){toast('서명을 먼저 그려 주세요');return}
