@@ -150,6 +150,14 @@ function wsSeg(){if(typeof EMBED!=='undefined'&&EMBED)return '';const b=(k,l)=>`
   return `<div style="display:flex;gap:4px;padding:3px;margin:0 0 12px;border-radius:12px;background:rgba(118,118,128,.14)">${b('work','근무상황부')}${b('ot','초과근무')}</div>`}
 function wsWire(){view.querySelectorAll('[data-ws]').forEach(b=>b.onclick=()=>{wSub=b.dataset.ws;render();scrollTo(0,0)})}
 
+/* 내 초과근무 누적: 이번 주(일~토, 오늘 기준)와 고른 달(1일~말일). 변경된 시간·휴게 제외까지 반영한 인정 시간 */
+function myOtSum(){
+  const me=D.me.name,t=today(),a=new Date(t+'T00:00');a.setDate(a.getDate()-a.getDay());const b=new Date(a);b.setDate(b.getDate()+6);
+  const ws=ymd(a),we=ymd(b),[y,m]=otYM.split('-').map(Number),last=new Date(y,m,0).getDate();
+  const L=D.ots.filter(o=>o.who===me),W=L.filter(o=>o.d>=ws&&o.d<=we),M=L.filter(o=>(o.d||'').startsWith(otYM));
+  const sum=x=>x.reduce((s,o)=>s+otMin(o),0),cur=otYM===t.slice(0,7);
+  const tile=(h,r,x)=>`<div style="flex:1;min-width:140px;padding:12px 14px;border-radius:12px;background:var(--cell,#fff);border:1px solid var(--sep,#ddd)"><div class="t2">${h} <span style="opacity:.75">${r}</span></div><div data-myot style="font-size:22px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums">${hm(sum(x))}</div><div class="t2">${x.length}건</div></div>`;
+  return `<div style="margin:0 0 12px"><div class="t2" style="margin:0 0 6px;font-weight:600">${esc(me)} 님의 초과근무 누적</div><div style="display:flex;gap:8px;flex-wrap:wrap">${tile('이번 주',`${md(ws)}(일)~${md(we)}(토)`,W)}${tile(cur?'이번 달':`${y}년 ${m}월`,`${m}/1~${m}/${last}`,M)}</div></div>`}
 function rOt(){
   const all=D.ots.filter(o=>(o.d||'').startsWith(otYM));
   const rows=all.filter(o=>!otWho||o.who===otWho);
@@ -161,7 +169,7 @@ function rOt(){
     return `<div class="card otc" data-otone="${L.length===1?esc(L[0].id):''}"><div><div class="t2">${md(d)}(${wd(d)}) · ${esc(tm)} · ${isHoliday(d)?'휴일':'평일'} · ${done?'<b style="color:var(--ok)">결재 완료</b>':anySigned(M)?'결재 진행 중':'결재 대기'}</div>
     ${L.filter(o=>!otWho||o.who===otWho).map(o=>`<div class="nod otr" data-k="ot" data-id="${esc(o.id)}" role="button" tabindex="0" title="눌러서 수정"><span class="otx">수정 ›</span><div class="t1">${esc(o.who)} · ${esc(o.t1)}–${esc(o.t2)} <span class="tag g">${hm(otMin(o))}</span> <span class="t2">이달 누적 ${hm(otCum(o))}</span>${o.c1||o.c2?` <span class="t2">변경 ${esc(o.c1||o.t1)}–${esc(o.c2||o.t2)}</span>`:''}</div><div class="t2">${esc(o.work||'')}${o.due?` · 처리시한 ${md(o.due)}`:''}${isHoliday(o.d)||whStr(o.who,o.d)===OT_AM+'~'+OT_PM?'':` · 근무시간 ${whStr(o.who,o.d)}`}</div><div class="tags">${o.trip?'<span class="tag">차량운행</span>':''}${o.trip&&D.works.some(w=>w.trip===o.trip&&w.who===o.who)?'<span class="tag">근무상황부</span>':''}</div></div>`).join('')}
     ${M?sigBoxes(M,'m'):''}<div class="row" style="margin:10px 0 0">${anySigned(M)?`<button data-otmx="${esc(M.id)}" style="color:var(--red)">결재 수정</button>`:''}<button class="grow" data-otpd="${esc(k)}">${isPC()?'이 날 인쇄':'이 날 미리보기'}</button></div></div></div>`};
-  view.innerHTML=wsSeg()+`<div class="row"><select id="ow" class="grow" aria-label="직원"><option value="">전체 직원</option>${D.accounts.map(s=>`<option ${s.n===otWho?'selected':''}>${esc(s.n)}</option>`).join('')}</select><input type="month" id="oym" value="${esc(otYM)}" aria-label="월" style="max-width:170px"></div>
+  view.innerHTML=wsSeg()+myOtSum()+`<div class="row"><select id="ow" class="grow" aria-label="직원"><option value="">전체 직원</option>${D.accounts.map(s=>`<option ${s.n===otWho?'selected':''}>${esc(s.n)}</option>`).join('')}</select><input type="month" id="oym" value="${esc(otYM)}" aria-label="월" style="max-width:170px"></div>
   <p class="msg" style="margin:0 0 12px">평일은 <b>직원마다 등록된 출근 시각 전이나 퇴근 시각 후</b>(유연근무 요일은 그 요일 시각), 토·일·공휴일 근무가 초과근무예요. 명령서는 <b>날짜·팀마다</b> 만들어져 협조(인사) → 팀장 → 사무국장 → 원장 순으로 결재하고, 근무한 날부터 원장이 명령서 맨 아래 <b>시간외 근무 확인</b>에도 서명해요. 운행일지에서 <b>초과근무명령서 작성</b>을 체크하면 운전자·동승자 것이 자동으로 들어와요.</p>
   <div class="row" style="flex-wrap:wrap">${OT_TEAMS.map(tm=>{const n=all.filter(o=>teamN(otTeam(o))===tm).length;return `<button class="grow" data-otpm="${esc(tm)}" ${n?'':'disabled'}>${esc(tm)} ${+m}월 ${isPC()?'인쇄':'보기'} (${n})</button>`}).join('')}<button class="grow pri" data-otpm="*" ${all.length?'':'disabled'}>${+m}월 모든 팀 ${isPC()?'인쇄':'보기'}</button></div>
   <h2 class="sec">${y}년 ${+m}월 초과근무명령서 ${keys.length}장 · ${rows.length}건 · ${hm(rows.reduce((s,o)=>s+otMin(o),0))}</h2>
@@ -739,7 +747,7 @@ function setForm(){
    <p class="msg">PIN·소속·결재레벨은 구글 시트 ‘웹앱 계정’에서 바뀌어요.</p></fieldset>
   <fieldset><legend>결재 알림</legend><p class="msg" id="pst" style="margin:0 0 10px">확인 중…</p><div class="row"><button type="button" id="pn" class="grow">알림 켜기</button><button type="button" id="pt" hidden>시험 알림</button></div></fieldset>
   <button type="button" id="rl">지금 새로고침</button>
-  <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.28c</p>
+  <p class="msg" style="text-align:center;font-size:13px">앱 버전: v2026.12.28d</p>
   <button type="button" id="lo" style="color:var(--red)">로그아웃</button>
   <div class="act"><button type="button" id="cx" class="pri">닫기</button></div></div>`;
   $('#cx').onclick=close;pushUI();$('#rl').onclick=async()=>{close();await refresh()};
