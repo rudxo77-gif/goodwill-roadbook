@@ -297,7 +297,7 @@ $('#fab').onclick=()=>D&&openForm({trip:'trip',work:wSub==='ot'?'ot':'work',ord:
 view.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.stopPropagation();apOnly=g.dataset.go;tab='ap';render();scrollTo(0,0);return}
   if(e.target.closest('a,[data-eo],[data-po],[data-pdf]'))return;const c=e.target.closest('[data-k]');if(c)openForm(c.dataset.k,c.dataset.id)});
 
-function render(){if(!D)return;chain();
+function render(){if(!D)return;chain();if(tab!=='ap')document.documentElement.classList.remove('apwide');
   document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===tab));
   const mine=pending().filter(p=>p.o===D.me.name).length;const b=$('#apb');b.hidden=!mine;b.textContent=mine;setBadge(mine);
   $('#sub').textContent={trip:'차량운행일지',work:wSub==='ot'?'초과근무':'근무상황부',ord:'출장명령서',bd:'게시판',ap:'결재함'}[tab];$('#subt').textContent=lastAt?lastAt+' 기준':'';
@@ -374,17 +374,39 @@ function postForm(id){const p=id?D.posts.find(x=>String(x.id)===String(id)):{tit
   f.onsubmit=async ev=>{ev.preventDefault();busy(true);try{const r=await rpc('api_post_save',{p_token:TOKEN,p_post:{id:id||'',title:val(f,'title'),body:f.body.value,is_notice:f.nt.checked}});
     D.posts=await rpc('api_posts',{p_token:TOKEN});close();render();toast(id?'고쳤어요':'올렸어요')}catch(e){toast(e.message)}finally{busy(false)}}}
 
+/* PC(마우스, 넓은 화면): 왼쪽 목록·서명, 오른쪽 서류 */
+const WIDE=matchMedia('(min-width:820px) and (hover:hover) and (pointer:fine)');
+let apCur='';
+WIDE.addEventListener('change',()=>{if(D&&tab==='ap')render()});
+function apFit(){const b=$('#apd'),pg=b&&b.querySelector('.pg');if(!pg)return;const w=pg.classList.contains('land')?1123:794;b.style.zoom=Math.min(1.15,Math.max(.3,(b.parentElement.clientWidth-24)/w)).toFixed(3)}
+addEventListener('resize',apFit);
+function apShow(mine,key,k){
+  const i=Math.max(0,mine.findIndex(p=>key(p)===k)),p=mine[i];if(!p)return;apCur=key(p);
+  view.querySelectorAll('#apl .ap').forEach(l=>{const on=l.dataset.ap===apCur;l.classList.toggle('cur',on);if(on)l.scrollIntoView({block:'nearest'})});
+  const c=capPrint(p),b=$('#apd');b.innerHTML=c?c.h:'<p class="empty">서류를 불러오지 못했어요.</p>';
+  $('#apt').textContent=(c?c.t:'')+` (${i+1}/${mine.length})`;
+  const box=b.parentElement;box.scrollTop=0;
+  if(p.k==='w'){const tr=[...b.querySelectorAll('tr[data-w]')].find(t=>t.dataset.w===p.r.id);if(tr){const pg=tr.closest('.pg');[...b.children].forEach(x=>{if(x!==pg)x.remove()});tr.classList.add('hl')}}
+  apFit();const hl=b.querySelector('.hl');if(hl){const d=hl.getBoundingClientRect().bottom-box.getBoundingClientRect().bottom;if(d>-20)box.scrollTop=d+80}
+  $('#apv0').disabled=i===0;$('#apv1').disabled=i===mine.length-1;
+  $('#apv0').onclick=()=>apShow(mine,key,key(mine[i-1]));$('#apv1').onclick=()=>apShow(mine,key,key(mine[i+1]))}
 function rAp(){
   const all=pending();const mine=all.filter(p=>p.o===D.me.name);
+  const wide=WIDE.matches&&mine.length>0;document.documentElement.classList.toggle('apwide',wide);
   const cnt={};all.forEach(p=>{if(p.o)cnt[p.o]=(cnt[p.o]||0)+1});
   const key=p=>`${p.k}|${p.r.id}|${p.s}`;
-  view.innerHTML=`<h2 class="sec">${esc(D.me.name)} 님 서명 대기 ${mine.length}건</h2>
+  view.innerHTML=`<div class="apw"><div class="apc"><h2 class="sec">${esc(D.me.name)} 님 서명 대기 ${mine.length}건</h2>
   <div class="who">${Object.entries(cnt).map(([n,c])=>`<span>${esc(n)} <b>${c}</b>건</span>`).join('')||'<span>모든 결재가 끝났어요</span>'}</div>
-  ${mine.length?`<label class="row" style="font-size:15px;gap:10px"><input type="checkbox" id="all" style="width:22px;height:22px" ${apOnly?'':'checked'}>전체 선택</label>
-  <div class="list" id="apl">${mine.map(p=>{const r=p.r;return `<label class="ap"><input type="checkbox" value="${esc(key(p))}" ${!apOnly||apOnly===key(p)?'checked':''}><div><span class="tag">${p.k==='w'?'근무상황부':p.k==='r'?'월간보고서':p.k==='m'?'초과근무명령서':'출장명령서'}</span> <span class="tag g">${SLOT[p.s]} 결재</span><div class="t1" style="margin-top:4px">${p.k==='m'?esc(r.team)+' · '+md(r.d)+'('+wd(r.d)+') 초과근무':esc(r.who)+' · '+(p.k==='w'?esc(r.kind):p.k==='r'?esc(r.ym)+' 차량운행 보고서':esc(r.dest))}</div><div class="t2">${p.k==='m'?`${D.ots.filter(o=>o.d===r.d&&otTeam(o)===r.team).map(o=>esc(o.who)+' '+esc(o.t1)+'~'+esc(o.t2)).join(', ')||(r.n||0)+'건'} · 총 ${hm(r.mins||0)} <button type="button" data-otp="${esc(r.id)}" style="min-height:32px;padding:0 10px;margin-left:6px">내용 보기</button>`:p.k==='r'?`운행 ${r.n||0}건 · ${won(r.km||0)}km`:`${md(r.d1)}(${wd(r.d1)}) ${esc(r.t1)}–${esc(r.t2)} · ${esc(p.k==='w'?r.why:r.purp)}`}</div></div></label>`}).join('')}</div>
-  <div style="height:16px"></div>
-  <div class="padbox"><div style="font-weight:700">여기에 직접 서명해 주세요</div><canvas id="pad" aria-label="서명 칸"></canvas><div class="btns"><button id="clr">지우기</button><button class="pri" id="sign" disabled>선택한 0건에 서명</button></div></div>`:'<p class="empty">서명할 건이 없어요.</p>'}`;
+  ${mine.length?`<label class="row" style="font-size:15px;gap:10px"><input type="checkbox" id="all" style="width:22px;height:22px" ${apOnly?'':'checked'}>전체 선택${wide?'<span class="aph">줄을 누르면 서류가 보여요</span>':''}</label>
+  <div class="list" id="apl">${mine.map(p=>{const r=p.r;return `<label class="ap" data-ap="${esc(key(p))}"${wide?' tabindex="0"':''}><input type="checkbox" value="${esc(key(p))}" ${!apOnly||apOnly===key(p)?'checked':''}><div><span class="tag">${p.k==='w'?'근무상황부':p.k==='r'?'월간보고서':p.k==='m'?'초과근무명령서':'출장명령서'}</span> <span class="tag g">${SLOT[p.s]} 결재</span><div class="t1" style="margin-top:4px">${p.k==='m'?esc(r.team)+' · '+md(r.d)+'('+wd(r.d)+') 초과근무':esc(r.who)+' · '+(p.k==='w'?esc(r.kind):p.k==='r'?esc(r.ym)+' 차량운행 보고서':esc(r.dest))}</div><div class="t2">${p.k==='m'?`${D.ots.filter(o=>o.d===r.d&&otTeam(o)===r.team).map(o=>esc(o.who)+' '+esc(o.t1)+'~'+esc(o.t2)).join(', ')||(r.n||0)+'건'} · 총 ${hm(r.mins||0)} <button type="button" data-otp="${esc(r.id)}" style="min-height:32px;padding:0 10px;margin-left:6px">내용 보기</button>`:p.k==='r'?`운행 ${r.n||0}건 · ${won(r.km||0)}km`:`${md(r.d1)}(${wd(r.d1)}) ${esc(r.t1)}–${esc(r.t2)} · ${esc(p.k==='w'?r.why:r.purp)}`}</div></div></label>`}).join('')}</div>
+  <div class="apg" style="height:16px"></div>
+  <div class="padbox"><div style="font-weight:700">여기에 직접 서명해 주세요</div><canvas id="pad" aria-label="서명 칸"></canvas><div class="btns"><button id="clr">지우기</button><button class="pri" id="sign" disabled>선택한 0건에 서명</button></div></div>`:'<p class="empty">서명할 건이 없어요.</p>'}</div>${wide?'<div class="apr"><div class="aprb"><b id="apt"></b><button type="button" id="apv0">◀ 이전</button><button type="button" id="apv1">다음 ▶</button></div><div class="aprv"><div id="apd"></div></div></div>':''}</div>`;
   if(!mine.length)return;
+  if(wide){const ap=$('#apl');
+    /* 체크칸은 서명 선택, 나머지 자리는 서류 보기 */
+    ap.addEventListener('click',e=>{const l=e.target.closest('.ap');if(!l||e.target.matches('input'))return;e.preventDefault();apShow(mine,key,l.dataset.ap)});
+    ap.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.ap')){e.preventDefault();apShow(mine,key,e.target.dataset.ap)}});
+    apShow(mine,key,apOnly||apCur)}
   const P=sigPad($('#pad')),btn=$('#sign');
   const sel=()=>[...view.querySelectorAll('#apl input:checked')].map(i=>i.value);
   const upd=()=>{const n=sel().length;btn.textContent=`선택한 ${n}건에 서명`;btn.disabled=!n||!P.dirty()};
@@ -746,11 +768,18 @@ $('#pvEdit').onclick=()=>{pv.classList.remove('on');pvEditFn&&pvEditFn()};
 $('#pvRep').onclick=()=>{pvRepFn&&pvRepFn()};
 const fitZoom=()=>{const pg=pvb.querySelector('.pg');if(!pg)return;const w=pg.classList.contains('land')?1123:794;pvb.style.setProperty('--z',Math.min(1,(innerWidth-16)/w).toFixed(3))};
 addEventListener('resize',fitZoom);
-function showPrint(title,html,land,edit,rep){pvTitle=title;pvLand=!!land;pvEditFn=edit||null;pvRepFn=rep?.fn||null;$('#pvEdit').hidden=!edit;const rb=$('#pvRep');rb.hidden=!rep;if(rep){rb.textContent=rep.txt;rb.disabled=!!rep.dis}
+/* 결재함(PC): 인쇄 양식을 새 창 없이 그대로 가져와 옆에 보여 줌 */
+let pvCap=null;
+function capPrint(p){
+  const o=[wWho,wY,fM],r=p.r;let c=null;pvCap=(t,h,l)=>{c={t,h,l}};
+  try{if(p.k==='w'){wWho=r.who;wY=(r.d1||'').slice(0,4);printWorkYear()}else if(p.k==='o')printOrder(r);else if(p.k==='r'){fM=r.ym||r.id;printMonthly()}else printOt([[r.d,r.team]])}
+  finally{pvCap=null;[wWho,wY,fM]=o}
+  return c}
+function showPrint(title,html,land,edit,rep){if(pvCap){pvCap(title,html,!!land);return}pvTitle=title;pvLand=!!land;pvEditFn=edit||null;pvRepFn=rep?.fn||null;$('#pvEdit').hidden=!edit;const rb=$('#pvRep');rb.hidden=!rep;if(rep){rb.textContent=rep.txt;rb.disabled=!!rep.dis}
   $('#pvPrint').hidden=!isPC();$('#pvt').textContent=title+(isPC()?'':' · 인쇄는 컴퓨터에서 해 주세요');pvb.innerHTML=html;pv.classList.add('on');pv.scrollTop=0;fitZoom();
   let st=document.getElementById('pgsize');if(!st){st=document.createElement('style');st.id='pgsize';document.head.appendChild(st)}
   st.textContent=`@page{size:A4 ${land?'landscape':'portrait'};margin:0}`}
-const psig=g=>signed(g)?(g.img&&D.sigs[g.img]?`<img class="psig" alt="" src="${esc(D.sigs[g.img])}">`:`<span class="pnm">${esc(g.n)}</span>`)+`<div style="font-size:9px">${md(g.at)}</div>`:'';
+const psig=g=>signed(g)?(g.img&&D.sigs[g.img]?`<img class="psig" alt="" src="${esc(D.sigs[g.img])}">`:`<span class="pnm">${esc(g.n)}</span>`):'';
 const apprBox=(cols,sig,keys)=>`<table class="appr"><tr><th rowspan="2" style="width:24px">결<br>재</th>${cols.map(n=>`<th>${n}</th>`).join('')}</tr><tr>${cols.map((_,i)=>`<td>${sig&&keys?psig(sig[keys[i]]):''}</td>`).join('')}</tr></table>`;
 
 function printVehicle(v){
@@ -823,7 +852,7 @@ function printWorkYear(){
     const pages=[];for(let i=0;i<Math.max(1,r.length);i+=25)pages.push(r.slice(i,i+25));
     return pages.map((pr,pi)=>`<div class="pg"><h3>근무상황부</h3><p style="margin:0 0 8px">부서 : <b>${esc(s.d)}</b> &nbsp;&nbsp; 직급 : <b>${esc(s.p)}</b> &nbsp;&nbsp; 성명 : <b>${esc(n)}</b> <span style="float:right">${esc(wY)}년${pages.length>1?` (${pi+1}/${pages.length})`:''}</span></p>
     <table><thead><tr><th rowspan="2" style="width:9%">종별</th><th colspan="3">기간 또는 일시</th><th rowspan="2">사유</th><th colspan="3">결재</th></tr><tr><th style="width:13%">부터</th><th style="width:13%">까지</th><th style="width:11%">일수·시간</th><th style="width:9%">팀장</th><th style="width:9%">사무국장</th><th style="width:9%">원장</th></tr></thead><tbody>
-    ${pr.map(w=>`<tr style="height:31px"><td class="c">${esc(w.kind)}</td><td class="c">${md(w.d1)} ${esc(w.t1)}</td><td class="c">${md(w.d2)} ${esc(w.t2)}</td><td class="c">${dur(w.d1,w.t1,w.d2,w.t2)}</td><td>${esc(w.why)}</td>${['tl','dir','ceo'].map(k=>`<td class="c">${psigS('w',w,k)}</td>`).join('')}</tr>`).join('')}
+    ${pr.map(w=>`<tr style="height:31px" data-w="${esc(w.id)}"><td class="c">${esc(w.kind)}</td><td class="c">${md(w.d1)} ${esc(w.t1)}</td><td class="c">${md(w.d2)} ${esc(w.t2)}</td><td class="c">${dur(w.d1,w.t1,w.d2,w.t2)}</td><td>${esc(w.why)}</td>${['tl','dir','ceo'].map(k=>`<td class="c">${psigS('w',w,k)}</td>`).join('')}</tr>`).join('')}
     ${'<tr style="height:31px"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>'.repeat(Math.max(0,25-pr.length))}</tbody></table></div>`).join('')}).join('');
   showPrint(`${wY}년 근무상황부${wWho?' · '+wWho:''}`,html||'<div class="pg"><p>기록이 없습니다.</p></div>',false);
 }

@@ -245,6 +245,48 @@ main{max-width:760px;margin:0 auto;padding:16px 16px calc(176px + env(safe-area-
 .who span{font-size:13px;background:var(--cell);border-radius:999px;padding:5px 12px}
 .who b{color:var(--accent-text)}
 h2.sec{font-size:22px;font-weight:700;margin:6px 0 12px;letter-spacing:-.015em}
+/* PC(마우스, 넓은 화면): 화면 폭을 다 쓰고, 결재함은 왼쪽 목록·서명 + 오른쪽 서류 */
+.aph{margin-left:auto;font-size:12px;color:var(--label2);font-weight:500}
+@media (min-width:820px) and (hover:hover) and (pointer:fine){
+main,.lt{max-width:1500px}
+main{padding:12px 18px calc(110px + env(safe-area-inset-bottom))}
+.top{padding:5px 18px}.gear{min-height:36px}
+.lt{padding:10px 18px 0}.lt h1{font-size:24px}
+.embed .lt{display:none}
+#view>.list{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:10px;background:none;border-radius:0;overflow:visible;align-items:start}
+#view>.list>.card{border:0;border-radius:16px;height:100%}
+#view>.list>.mdiv,#view>.list>.empty,#view>.list>#tmore,#view>.list>#wmore{grid-column:1/-1}
+#view>.list>.mdiv{padding:10px 4px 0}
+#view>.list>#tmore,#view>.list>#wmore{border-radius:14px;border-top:0}
+.sheet{max-width:none;width:min(920px,calc(100% - 32px));max-height:calc(100% - 20px)}
+.sheet .f{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.sheet .f>.act,.sheet .f>.msg,.sheet .f>p,.sheet .f>.link,.sheet .f>label:has(textarea){grid-column:1/-1}
+.apwide #view{padding:10px 18px 8px}
+.apw{display:block}
+.apwide .apw{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:14px;height:calc(100dvh - 196px);min-height:420px}
+.apwide.embed .apw{height:calc(100dvh - 66px)}
+.apwide .apc{display:flex;flex-direction:column;min-height:0}
+.apwide h2.sec{font-size:18px;margin:0 0 6px}
+.apwide .who{margin:0 0 8px;max-height:62px;overflow:auto;flex:none}.apwide .who span{padding:2px 9px}
+.apwide .apc .row{margin-bottom:8px;flex:none}
+.apwide #apl{flex:1 1 auto;min-height:90px;overflow:auto;align-content:start}
+.apwide .apg{height:8px!important;flex:none}
+.apwide .padbox{position:static;flex:none;padding:10px;gap:8px;box-shadow:none}
+.apwide .padbox canvas{height:130px}
+.apwide .padbox button{min-height:42px}
+.apwide .ap{padding:10px 12px;gap:10px;cursor:pointer}.apwide .ap .t1{font-size:15px}.apwide .ap .t2{font-size:13px}
+.apwide .ap:hover{background:var(--fill)}
+.apwide .ap.cur{background:var(--accent-tint);box-shadow:inset 4px 0 0 var(--accent)}
+.apwide .ap [data-otp]{display:none}
+.apr{display:flex;flex-direction:column;min-height:0;min-width:0;border-radius:16px;overflow:hidden;background:#6b6e7a}
+.aprb{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#22242e;color:#fff;flex:none}
+.aprb b{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aprb button{min-height:34px;border-radius:10px;padding:0 12px;font-size:14px;background:#fff;color:#14110f}
+.aprv{flex:1;min-height:0;overflow:auto}
+#apd .pg{box-shadow:none}
+#apd tr.hl td{background:#fff3c4;font-weight:700}
+}
+@media (max-height:620px){.apwide .who{display:none}.apwide .padbox canvas{height:100px}}
 .embed .nav{display:none}.embed .fab{bottom:calc(16px + var(--ovb,0px) + env(safe-area-inset-bottom))}.embed body{padding-bottom:0}.embed #view{padding-bottom:90px}
 </style>
 </head>
@@ -324,7 +366,7 @@ h2.sec{font-size:22px;font-weight:700;margin:6px 0 12px;letter-spacing:-.015em}
   <div class="err" id="lerr"></div>
   <button class="pri" type="submit">들어가기</button>
   <p style="font-size:13px">처음 PIN은 0914예요. PIN 변경은 담당자에게 요청해 주세요.</p>
-  <p style="font-size:12px;opacity:.6;text-align:center;margin-top:4px">굿윌 로드북 v2026.12.26a</p>
+  <p style="font-size:12px;opacity:.6;text-align:center;margin-top:4px">굿윌 로드북 v2026.12.28a</p>
 </form></div>
 <div class="toast" id="toast"></div><div class="busy" id="busy"><div id="busyT">저장 중…</div></div>
 <script>
@@ -332,7 +374,7 @@ window.__showErr=function(m){var d=document.getElementById('bootErr');if(!d){d=d
 window.onerror=function(m,src,l,c){if(!l||m==='Script error.'||(src&&src.indexOf(location.origin)!==0))return;window.__showErr(m+' (줄 '+l+':'+c+')')};
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;window.__showErr((r&&(r.stack||r.message))||String(r))});
 </script>
-<script src="app.js?v=2026.12.26a"></script>
+<script src="app.js?v=2026.12.28a"></script>
 <script>
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 </script>
