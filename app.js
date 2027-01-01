@@ -106,9 +106,11 @@ function mstat(v,k){const cur=curOdo(v.id),L=lastM(v,k),it=+v.int[k];
    내손안의 굿윌 사무실과 같은 데이터(수파베이스 docs)를 함께 씀 */
 const OT_AM='09:00',OT_PM='18:00'; /* 출퇴근 시각이 등록되지 않은 직원의 기본값 */
 /* 직원별 출근·퇴근 시각: 아미고 직원 명단(출근 시각·퇴근 시각·유연근무제)을 서버가 accounts[].wh 로 내려 줌
-   wh = {i:출근, o:퇴근, d:'화,수', fi:유연근무 출근, fo:유연근무 퇴근} */
+   wh = {i:출근, o:퇴근, d:'화,수', fi:유연근무 출근, fo:유연근무 퇴근,
+         fx:[{f:시작일, t:끝나는 날, d:'월,화', i:출근, o:퇴근}]} fx = 아미고에서 결재가 끝난 유연근무 신청. 그 기간·요일에만 씀 */
 function whOf(n,d){const w=staff(n).wh;let a=OT_AM,b=OT_PM,fx=false;
   if(w&&w.i&&w.o){a=w.i;b=w.o;if(d&&w.fi&&w.fo&&split(w.d).includes(wd(d))){a=w.fi;b=w.fo;fx=true}}
+  const p=w&&d&&(w.fx||[]).find(x=>x.f<=d&&d<=x.t&&split(x.d).includes(wd(d)));if(p){a=p.i;b=p.o;fx=true}
   return{a,b,fx}}
 const whStr=(n,d)=>{const w=whOf(n,d);return `${w.a}~${w.b}${w.fx?' 유연근무':''}`};
 const HOL=new Set(['2026-01-01','2026-02-16','2026-02-17','2026-02-18','2026-03-02','2026-05-05','2026-05-25','2026-06-03','2026-08-17','2026-09-24','2026-09-25','2026-10-05','2026-10-09','2026-12-25',
@@ -322,10 +324,14 @@ const soloCeo=(k,r)=>{const c=D&&D.owners&&D.owners.ceo;if(!c||!r)return false;i
 const psigS=(k,r,s)=>signed(r.sig[s])||slotsOf(k,r).includes(s)?psig(r.sig[s]):'<span style="color:#888">─</span>';
 const slotsOf=(k,r)=>k==='m'?(soloCeo(k,r)?['ceo','cf']:['hr','tl','dir','ceo','cf']):soloCeo(k,r)?['ceo']:k==='w'?['tl','dir','ceo']:k==='r'?['stf','tl','dir','ceo']:['hr','tl','dir','ceo'];
 const signed=g=>g&&typeof g==='object'&&g.n;
-function pending(){const out=[];D.works.forEach(w=>slotsOf('w',w).forEach(s=>{if(!signed(w.sig[s]))out.push({k:'w',r:w,s,o:owner(w,s)})}));D.orders.forEach(o=>slotsOf('o',o).forEach(s=>{if(!signed(o.sig[s]))out.push({k:'o',r:o,s,o:owner(o,s)})}));D.reports.forEach(rp=>slotsOf('r',rp).forEach(s=>{if(!signed(rp.sig[s]))out.push({k:'r',r:rp,s,o:owner(rp,s)})}));D.otms.forEach(m=>slotsOf('m',m).forEach(s=>{if(!signed(m.sig[s])&&!cfWait(m,s))out.push({k:'m',r:m,s,o:owner(m,s)})}));return out}
+/* 결재 순서 지키기: 앞 칸을 아직 서명하지 않은 다른 사람이 있으면 내 차례가 아님.
+   담당자가 없는 칸은 건너뛰고, 앞 칸도 내 것이면(원장 결재와 근무확인) 한꺼번에 서명할 수 있음 */
+const blocked=(k,r,s)=>{const L=slotsOf(k,r),me=owner(r,s);return L.slice(0,Math.max(0,L.indexOf(s))).some(x=>{const o=owner(r,x);return !signed((r.sig||{})[x])&&!!o&&o!==me})};
+function pending(all){const out=[];D.works.forEach(w=>slotsOf('w',w).forEach(s=>{if(!signed(w.sig[s])&&(all||!blocked('w',w,s)))out.push({k:'w',r:w,s,o:owner(w,s)})}));D.orders.forEach(o=>slotsOf('o',o).forEach(s=>{if(!signed(o.sig[s])&&(all||!blocked('o',o,s)))out.push({k:'o',r:o,s,o:owner(o,s)})}));D.reports.forEach(rp=>slotsOf('r',rp).forEach(s=>{if(!signed(rp.sig[s])&&(all||!blocked('r',rp,s)))out.push({k:'r',r:rp,s,o:owner(rp,s)})}));D.otms.forEach(m=>slotsOf('m',m).forEach(s=>{if(!signed(m.sig[s])&&!cfWait(m,s)&&(all||!blocked('m',m,s)))out.push({k:'m',r:m,s,o:owner(m,s)})}));return out}
 function sigBoxes(r,k){return `<div class="sigs">${slotsOf(k,r).map(s=>{const g=r.sig[s],ow=owner(r,s);
   if(signed(g))return `<div class="sb done">${SLOT[s]}${g.img&&D.sigs[g.img]?`<img alt="${esc(g.n)} 서명" src="${esc(D.sigs[g.img])}">`:`<span class="nm">${esc(g.n)}</span>`}</div>`;
   if(cfWait(r,s))return `<div class="sb">${SLOT[s]}<span class="nm">${esc(ow||'미지정')}<br>${md(r.d)}부터</span></div>`;
+  if(blocked(k,r,s))return `<div class="sb" style="opacity:.55">${SLOT[s]}<span class="nm">${esc(ow||'미지정')}<br>앞 결재 대기</span></div>`;
   if(ow&&ow===D.me.name)return `<div class="sb mine" data-go="${k}|${r.id}|${s}">${SLOT[s]}<span class="nm">서명하기</span></div>`;
   return `<div class="sb">${SLOT[s]}<span class="nm">${esc(ow||'미지정')}<br>대기</span></div>`}).join('')}</div>`}
 
@@ -457,11 +463,15 @@ function askOfficeSig(){
 }
 function rAp(){
   const all=pending();const mine=all.filter(p=>p.o===D.me.name);
+  const allAll=pending(true);const waitMine=allAll.filter(p=>p.o===D.me.name&&blocked(p.k,p.r,p.s)).length;
   const wide=WIDE.matches&&mine.length>0;document.documentElement.classList.toggle('apwide',wide);
   const cnt={};all.forEach(p=>{if(p.o)cnt[p.o]=(cnt[p.o]||0)+1});
   const key=p=>`${p.k}|${p.r.id}|${p.s}`;
+  if(apOnly&&!mine.some(p=>key(p)===apOnly))apOnly=null;
   view.innerHTML=`<div class="apw"><div class="apc"><h2 class="sec">${esc(D.me.name)} 님 서명 대기 ${mine.length}건</h2>
-  <div class="who">${Object.entries(cnt).map(([n,c])=>`<span>${esc(n)} <b>${c}</b>건</span>`).join('')||'<span>모든 결재가 끝났어요</span>'}</div>
+  <div class="who">${Object.entries(cnt).map(([n,c])=>`<span>${esc(n)} <b>${c}</b>건</span>`).join('')||(allAll.length?'<span>담당자가 없는 칸만 남았어요</span>':'<span>모든 결재가 끝났어요</span>')}</div>
+  <p style="margin:0 0 10px;font-size:13px;color:var(--label2);flex:none">결재는 <b>협조(인사) → 팀장 → 사무국장 → 원장</b> 순서로 돌아가요. 앞 차례가 끝나야 내 결재함에 올라와요. (초과근무명령서는 원장 결재 뒤 근무확인)</p>
+  ${waitMine?`<p style="margin:0 0 10px;padding:8px 12px;border-radius:12px;background:var(--cell);border:1px solid var(--sep);font-size:13.5px;color:var(--label2);flex:none">앞 결재를 기다리는 내 건 <b style="color:var(--accent-text)">${waitMine}건</b> — 앞 차례가 끝나면 여기 올라와요.</p>`:''}
   ${mine.length?`<label class="row" style="font-size:15px;gap:10px"><input type="checkbox" id="all" style="width:22px;height:22px" ${apOnly?'':'checked'}>전체 선택${wide?'<span class="aph">줄을 누르면 서류가 보여요</span>':''}</label>
   <div class="list" id="apl">${mine.map(p=>{const r=p.r;return `<label class="ap" data-ap="${esc(key(p))}"${wide?' tabindex="0"':''}><input type="checkbox" value="${esc(key(p))}" ${!apOnly||apOnly===key(p)?'checked':''}><div><span class="tag">${p.k==='w'?'근무상황부':p.k==='r'?'월간보고서':p.k==='m'?'초과근무명령서':'출장명령서'}</span> <span class="tag g">${p.s==='cf'?'시간외 근무 확인':SLOT[p.s]+' 결재'}</span><div class="t1" style="margin-top:4px">${p.k==='m'?esc(r.team)+' · '+md(r.d)+'('+wd(r.d)+') 초과근무':esc(r.who)+' · '+(p.k==='w'?esc(r.kind):p.k==='r'?esc(r.ym)+' 차량운행 보고서':esc(r.dest))}</div><div class="t2">${p.k==='m'?`${D.ots.filter(o=>o.d===r.d&&otTeam(o)===r.team).map(o=>esc(o.who)+' '+esc(o.t1)+'~'+esc(o.t2)).join(', ')||(r.n||0)+'건'} · 총 ${hm(r.mins||0)} <button type="button" data-otp="${esc(r.id)}" style="min-height:32px;padding:0 10px;margin-left:6px">내용 보기</button>`:p.k==='r'?`운행 ${r.n||0}건 · ${won(r.km||0)}km`:`${md(r.d1)}(${wd(r.d1)}) ${esc(r.t1)}–${esc(r.t2)} · ${esc(p.k==='w'?r.why:r.purp)}`}</div></div></label>`}).join('')}</div>
   <div class="apg" style="height:16px"></div>
