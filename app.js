@@ -148,7 +148,7 @@ function linkedOts(names,t,olds,want){const out=[];
     const old=olds.find(x=>x.who===n&&segOf(x)===w.seg);
     out.push(Object.assign({},old||{id:uid()},{who:n,team:teamN(staff(n).d),d:t.d,t1:w.t1,t2:w.t2,cls:isHoliday(t.d)?'휴일':'평일',work:w.work,trip:t.id,auto:true,seg:w.seg}))}));
   return out}
-function wsSeg(){if(typeof EMBED!=='undefined'&&EMBED)return '';const b=(k,l)=>`<button type="button" data-ws="${k}" aria-pressed="${wSub===k}" style="flex:1;min-height:40px;border-radius:10px;border:0;font-weight:600;${wSub===k?'background:var(--cell,#fff);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)':'background:transparent;color:var(--mute)'}">${l}</button>`;
+function wsSeg(){if(typeof EMBED!=='undefined'&&EMBED)return '';const b=(k,l)=>`<button type="button" data-ws="${k}" aria-pressed="${wSub===k}" style="flex:1;min-height:44px;border-radius:10px;border:0;font-weight:600;${wSub===k?'background:var(--cell,#fff);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)':'background:transparent;color:var(--mute)'}">${l}</button>`;
   return `<div style="display:flex;gap:4px;padding:3px;margin:0 0 12px;border-radius:12px;background:rgba(118,118,128,.14)">${b('work','근무상황부')}${b('ot','초과근무')}</div>`}
 function wsWire(){view.querySelectorAll('[data-ws]').forEach(b=>b.onclick=()=>{wSub=b.dataset.ws;render();scrollTo(0,0)})}
 
@@ -630,7 +630,7 @@ function tripForm(id){
     return{G,sg:[...live],keys:[...G.keys()].flatMap(g=>SEGK.map(s=>g+'|'+s)).filter(k=>otRows[k])}};
   const otDraw=()=>{const{G,sg,keys}=otCalc(),h=$('#lth'),box=$('#otbox');
     if(t.ot.length)h.textContent=f.lt.checked?'연동됨 · 시간을 고치면 명령서도 함께 고쳐지고, 체크를 풀고 저장하면 지워져요':'체크를 풀었어요. 저장하면 연결된 초과근무명령서가 지워져요';
-    else if(sg.length)h.innerHTML=`<b style="color:var(--accent,#007aff)">${isHoliday(f.d.value)?'휴일':'근무시간 밖'} 운행이에요.</b> 초과근무명령서로 넣으려면 체크해 주세요`;
+    else if(sg.length)h.innerHTML=`<b style="color:var(--accent-text,#0062ce)">${isHoliday(f.d.value)?'휴일':'근무시간 밖'} 운행이에요.</b> 초과근무명령서로 넣으려면 체크해 주세요`;
     else h.textContent=`근무시간(${[...G.keys()].filter(g=>g!=='hol').join(', ')||'휴일'}) 밖 30분 이상이거나 휴일 운행일 때 체크 (근무 전 30분 단위, 근무 후 10분 단위)`;
     box.hidden=!f.lt.checked||!keys.length;
     if(!box.hidden)box.innerHTML=keys.map((k,i)=>{const r=otRows[k],g=k.split('|')[0],head=g!=='hol'&&(!i||keys[i-1].split('|')[0]!==g)?`<div class="t2" style="margin:2px 0 4px"><b>${esc(G.get(g).join(', ')||'운전자 미선택')}</b> · 근무시간 ${esc(g)}</div>`:'';return `${head}<div style="margin-bottom:8px"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-ots="${k}" ${r.on?'checked':''}> ${SEGN[r.seg]} 초과근무</label>
@@ -999,5 +999,5 @@ const postParent=n=>{if(EMBED)try{parent.postMessage({gwRoadbook:{pending:n,name
 })();
 
 }
-
-
+/* 아래로 스크롤하면 + 버튼을 잠시 숨겨 목록 오른쪽 숫자를 가리지 않게 함 */
+(()=>{let y=scrollY;addEventListener('scroll',()=>{const f=document.getElementById('fab');if(!f)return;const n=scrollY;if(n>y+6&&n>120)f.classList.add('hide');else if(n<y-6||n<=120)f.classList.remove('hide');y=n},{passive:true})})();

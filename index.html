@@ -62,7 +62,7 @@ button:disabled{opacity:.45;cursor:default}
 .top .app{flex:1;font-size:15px;font-weight:700;color:var(--label2);letter-spacing:-.01em}
 .me{font-size:15px;font-weight:600;color:var(--label)}
 .gear{min-height:44px;padding:0 14px;border-radius:999px;font-size:15px;color:var(--accent-text)}
-.rf{font-size:19px;line-height:1;padding:0 13px}
+.rf{font-size:19px;line-height:1;padding:0 13px;min-width:44px}
 .lt{max-width:760px;margin:0 auto;padding:14px 16px 0;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .lt h1{margin:0;font-size:34px;line-height:1.2;font-weight:700;letter-spacing:-.02em}
 .lt small{font-size:13px;color:var(--label2)}
@@ -99,7 +99,7 @@ main{max-width:760px;margin:0 auto;padding:16px 16px calc(176px + env(safe-area-
 .chips{display:flex;gap:8px;flex-wrap:wrap;padding:2px 0 14px}
 .chips button{flex:none;min-height:44px;border-radius:999px;font-size:15px;padding:0 16px;background:var(--cell)}
 .chips button:has(small){display:grid;place-items:center;padding:4px 16px;line-height:1.25}
-.chips small{display:block;font-size:11px;font-weight:500;color:var(--label2)}
+.chips small{display:block;font-size:12px;font-weight:500;color:var(--label2)}
 .chips button[aria-pressed=true]{background:var(--accent-fill);color:#fff}
 .chips button[aria-pressed=true] small{color:#fff;opacity:.85}
 .vbox{display:grid;gap:10px;width:100%;text-align:left;padding:18px;border-radius:22px;background:var(--cell);margin-bottom:16px;font-weight:400;min-height:0}
@@ -159,11 +159,11 @@ main{max-width:760px;margin:0 auto;padding:16px 16px calc(176px + env(safe-area-
 .sb.done{border-color:var(--red);color:var(--red)}
 .sb.mine{border:2px dashed var(--accent);background:var(--accent-tint);color:var(--accent-text);font-weight:700;cursor:pointer}
 .empty{padding:48px 16px;text-align:center;color:var(--label2)}
-.fab{position:fixed;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:6;border-radius:999px;min-height:52px;padding:0 22px;font-size:17px;box-shadow:0 8px 24px rgba(0,98,206,.28)}
+.fab{position:fixed;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:6;border-radius:999px;min-height:52px;padding:0 22px;font-size:17px;box-shadow:0 8px 24px rgba(0,98,206,.28);transition:transform .25s var(--ease),opacity .25s}.fab.hide{transform:translateY(140px);opacity:0;pointer-events:none}
 
 /* 아래 떠 있는 유리 탭바 */
 .nav{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 8px);transform:translateX(-50%);z-index:7;width:min(calc(100% - 24px),520px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:4px;border-radius:30px;background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:.5px solid var(--glass-line);box-shadow:0 4px 18px rgba(0,0,0,.1),inset 0 1px 0 var(--glass-hi)}
-.nav button{display:grid;justify-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--label2);min-height:56px;padding:6px 0;position:relative;border-radius:26px;background:none;white-space:nowrap}
+.nav button{display:grid;justify-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--label2);min-height:56px;padding:6px 0;position:relative;border-radius:26px;background:none;white-space:nowrap}
 .nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nav button[aria-current=true]{color:var(--accent-text);background:var(--accent-tint)}
 .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);color:#fff;border-radius:999px;font-size:11px;min-width:18px;height:18px;line-height:18px;padding:0 5px}
@@ -182,7 +182,7 @@ main{max-width:760px;margin:0 auto;padding:16px 16px calc(176px + env(safe-area-
 @keyframes dlgin{from{opacity:0;transform:translate(-50%,-47%)}to{opacity:1;transform:translate(-50%,-50%)}}
 .sheet h2{font-size:21px}.sheet .sub{margin-bottom:12px}
 .sheet .f{gap:14px}
-.sheet .f input,.sheet .f select,.sheet .f textarea{min-height:42px;font-size:16px;padding:8px 12px}
+.sheet .f input,.sheet .f select,.sheet .f textarea{min-height:44px;font-size:16px;padding:8px 12px}
 .sheet .f fieldset{padding:12px;gap:10px}
 .sheet .act{padding:10px 0 14px}
 }
@@ -237,7 +237,7 @@ main{max-width:760px;margin:0 auto;padding:16px 16px calc(176px + env(safe-area-
 .tsigw .simg{background:#fff;border:1px solid var(--sep);border-radius:12px;padding:8px;text-align:center}
 .tsigw .simg img{max-height:76px;max-width:100%;display:block;margin:0 auto}
 .tsigw .sbtns{display:flex;gap:8px}
-.tsigw .sbtns button{flex:1;min-height:42px;font-size:14px}
+.tsigw .sbtns button{flex:1;min-height:44px;font-size:14px}
 .ap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start;padding:14px 16px;background:var(--cell);border-bottom:.5px solid var(--sep)}
 .ap:last-child{border-bottom:0}
 .ap input{width:24px;height:24px;margin-top:2px;accent-color:var(--accent-fill)}
@@ -250,7 +250,7 @@ h2.sec{font-size:22px;font-weight:700;margin:6px 0 12px;letter-spacing:-.015em}
 @media (min-width:820px) and (hover:hover) and (pointer:fine){
 main,.lt{max-width:1500px}
 main{padding:12px 18px calc(110px + env(safe-area-inset-bottom))}
-.top{padding:5px 18px}.gear{min-height:36px}
+.top{padding:5px 18px}.gear{min-height:44px}
 .lt{padding:10px 18px 0}.lt h1{font-size:24px}
 .embed .lt{display:none}
 #view>.list{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:10px;background:none;border-radius:0;overflow:visible;align-items:start}
@@ -273,7 +273,7 @@ main{padding:12px 18px calc(110px + env(safe-area-inset-bottom))}
 .apwide .apg{height:8px!important;flex:none}
 .apwide .padbox{position:static;flex:none;padding:10px;gap:8px;box-shadow:none}
 .apwide .padbox canvas{height:130px}
-.apwide .padbox button{min-height:42px}
+.apwide .padbox button{min-height:44px}
 .apwide .ap{padding:10px 12px;gap:10px;cursor:pointer}.apwide .ap .t1{font-size:15px}.apwide .ap .t2{font-size:13px}
 .apwide .ap:hover{background:var(--fill)}
 .apwide .ap.cur{background:var(--accent-tint);box-shadow:inset 4px 0 0 var(--accent)}
@@ -374,7 +374,7 @@ window.__showErr=function(m){var d=document.getElementById('bootErr');if(!d){d=d
 window.onerror=function(m,src,l,c){if(!l||m==='Script error.'||(src&&src.indexOf(location.origin)!==0))return;window.__showErr(m+' (줄 '+l+':'+c+')')};
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;window.__showErr((r&&(r.stack||r.message))||String(r))});
 </script>
-<script src="app.js?v=2027.01.02"></script>
+<script src="app.js?v=2027.01.03"></script>
 <script>
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 </script>
