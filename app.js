@@ -664,7 +664,18 @@ function tripForm(id){
       m.textContent='사진 저장하고 누적거리 읽는 중…';
       uploading=gs('savePhoto',TOKEN,data,f.veh.value||'차량').then(u=>{if(my===seq){photoUrl=u;mine=u}else drop(u)}).catch(()=>{if(my===seq){phView(null);toast('사진 저장에 실패했어요. 다시 올려 주세요')}});
       const r=await gs('readOdometer',TOKEN,data).catch(()=>null);if(my!==seq)return;
-      if(r&&r.odo){f.odo.value=r.odo;autoOdo=r.odo;confirmed=false;$('#ok').textContent='저장';check();m.className=r.sure?'msg ok':'msg warn';m.textContent=`사진에서 ${won(r.odo)}km를 읽었어요. ${r.sure?'':'확실하지 않아요. '}계기판과 같은지 꼭 확인해 주세요.`}
+      if(r&&r.odo){f.odo.value=r.odo;autoOdo=r.odo;confirmed=false;$('#ok').textContent='저장';
+        /* 읽은 숫자가 어느 차량의 마지막 기록에 이어지는지 보고 차량을 골라 줌 (직전 누적보다 크고 1,000km 이내) */
+        const fits=D.vehicles.filter(v=>{const c=curOdo(v.id);return c>0&&r.odo>=c&&r.odo-c<=1000});
+        const cur=f.veh.value,curV=cur?VV(cur):null,curOk=cur&&fits.some(v=>v.id===cur);
+        let vmsg='';
+        if(!cur){
+          if(fits.length===1&&r.sure){f.veh.value=fits[0].id;f.veh.dispatchEvent(new Event('change',{bubbles:true}));vmsg=` 차량은 기록이 이어지는 ${esc(vLabel(fits[0].id))}(으)로 골랐어요. 다른 차량이면 바꿔 주세요.`}
+          else if(fits.length>1)vmsg=` 기록이 이어지는 차량이 여러 대예요(${fits.map(v=>esc(v.nm+' '+v.id)).join(', ')}). 차량을 직접 골라 주세요.`;
+          else if(fits.length===1)vmsg=` ${esc(vLabel(fits[0].id))}와 이어지는 숫자 같아요. 차량을 확인해 주세요.`;
+          else vmsg=' 기존 기록과 이어지는 차량을 찾지 못했어요. 차량을 직접 골라 주세요.'}
+        else if(!curOk&&fits.length===1&&fits[0].id!==cur)vmsg=` 다만 이 숫자는 ${esc(vLabel(fits[0].id))}의 직전 기록에 더 잘 이어져요. 차량이 맞는지 확인해 주세요.`;
+        check();m.className=r.sure?'msg ok':'msg warn';m.innerHTML=`사진에서 ${won(r.odo)}km를 읽었어요. ${r.sure?'':'확실하지 않아요. '}계기판과 같은지 꼭 확인해 주세요.${vmsg}`}
       else{m.className='msg warn';m.textContent=r&&r.reason==='off'?'사진을 담았어요. 숫자 자동 읽기가 꺼져 있어 누적거리를 직접 입력해 주세요.':r&&r.reason==='err'?'숫자 자동 읽기에 실패했어요(키나 모델 확인 필요). 누적거리를 직접 입력해 주세요.':'누적거리를 읽지 못했어요. 직접 입력해 주세요.'}}
     catch(err){if(my!==seq)return;m.className='msg warn';m.textContent='사진 처리에 실패했어요. 다시 올리거나 누적거리를 직접 입력해 주세요.'}};
   $('#cam').onchange=pick;$('#alb').onchange=pick;
